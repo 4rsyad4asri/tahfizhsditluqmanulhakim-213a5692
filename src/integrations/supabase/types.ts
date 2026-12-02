@@ -27,6 +27,7 @@ export type Database = {
           status: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           academic_year_id: string
           created_at?: string
@@ -72,6 +73,7 @@ export type Database = {
           status: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           end_date?: string | null
@@ -99,38 +101,40 @@ export type Database = {
           id: string
           updated_at: string
           updated_by: string | null
-          value: Json
+          value: NonNullable<Json>
         }
+        ComputedFields: never
         Insert: {
           id: string
           updated_at?: string
           updated_by?: string | null
-          value?: Json
+          value?: NonNullable<Json>
         }
         Update: {
           id?: string
           updated_at?: string
           updated_by?: string | null
-          value?: Json
+          value?: NonNullable<Json>
         }
         Relationships: []
       }
       certificate_layouts: {
         Row: {
           id: string
-          layout: Json
+          layout: NonNullable<Json>
           updated_at: string
           updated_by: string | null
         }
+        ComputedFields: never
         Insert: {
           id: string
-          layout?: Json
+          layout?: NonNullable<Json>
           updated_at?: string
           updated_by?: string | null
         }
         Update: {
           id?: string
-          layout?: Json
+          layout?: NonNullable<Json>
           updated_at?: string
           updated_by?: string | null
         }
@@ -143,6 +147,7 @@ export type Database = {
           id: string
           penguji_id: string
         }
+        ComputedFields: never
         Insert: {
           class_id: string
           created_at?: string
@@ -181,6 +186,7 @@ export type Database = {
           section: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           grade: number
@@ -207,6 +213,7 @@ export type Database = {
           relation: string | null
           student_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -238,6 +245,7 @@ export type Database = {
           name: string
           user_id: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -275,6 +283,7 @@ export type Database = {
           username: string | null
           whatsapp: string | null
         }
+        ComputedFields: never
         Insert: {
           approved_at?: string | null
           approved_by?: string | null
@@ -341,6 +350,7 @@ export type Database = {
           tanggal: string
           terhenti_terbata: number
         }
+        ComputedFields: never
         Insert: {
           assessed_by?: string | null
           ayat_akhir: number
@@ -402,6 +412,7 @@ export type Database = {
           student_id: string
           to_class_id: string | null
         }
+        ComputedFields: never
         Insert: {
           academic_year_from: string
           academic_year_to: string
@@ -488,6 +499,7 @@ export type Database = {
           target_juz: number
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           catatan_penguji?: string | null
           class_id: string
@@ -534,16 +546,17 @@ export type Database = {
         Row: {
           created_at: string
           id: string
-          layout: Json
+          layout: NonNullable<Json>
           student_id: string | null
           ujian_id: string
           updated_at: string
           updated_by: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
-          layout: Json
+          layout: NonNullable<Json>
           student_id?: string | null
           ujian_id: string
           updated_at?: string
@@ -552,7 +565,7 @@ export type Database = {
         Update: {
           created_at?: string
           id?: string
-          layout?: Json
+          layout?: NonNullable<Json>
           student_id?: string | null
           ujian_id?: string
           updated_at?: string
@@ -600,6 +613,7 @@ export type Database = {
           updated_at: string
           verification_token: string | null
         }
+        ComputedFields: never
         Insert: {
           certificate_number: string
           class_name_snapshot: string
@@ -678,7 +692,7 @@ export type Database = {
           id: string
           mode: Database["public"]["Enums"]["exam_mode"]
           nilai_akhir: number
-          nilai_aspek: Json
+          nilai_aspek: NonNullable<Json>
           nomor_sertifikat: string | null
           published_at: string | null
           status: Database["public"]["Enums"]["exam_status"]
@@ -686,6 +700,7 @@ export type Database = {
           tanggal: string
           verification_token: string
         }
+        ComputedFields: never
         Insert: {
           academic_semester_id?: string | null
           academic_year_id?: string | null
@@ -698,7 +713,7 @@ export type Database = {
           id?: string
           mode: Database["public"]["Enums"]["exam_mode"]
           nilai_akhir?: number
-          nilai_aspek?: Json
+          nilai_aspek?: NonNullable<Json>
           nomor_sertifikat?: string | null
           published_at?: string | null
           status?: Database["public"]["Enums"]["exam_status"]
@@ -718,7 +733,7 @@ export type Database = {
           id?: string
           mode?: Database["public"]["Enums"]["exam_mode"]
           nilai_akhir?: number
-          nilai_aspek?: Json
+          nilai_aspek?: NonNullable<Json>
           nomor_sertifikat?: string | null
           published_at?: string | null
           status?: Database["public"]["Enums"]["exam_status"]
@@ -756,6 +771,7 @@ export type Database = {
           role: Database["public"]["Enums"]["app_role"]
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           id?: string
           role: Database["public"]["Enums"]["app_role"]

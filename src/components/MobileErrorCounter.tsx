@@ -44,42 +44,40 @@ export function MobileErrorCounter({
         onChange={(event) => handleInputChange(event.target.value)}
         className="field-input hidden min-w-0 sm:block"
       />
-      <div className="flex items-center gap-1.5 sm:hidden">
+      <div className="flex h-11 min-w-0 items-stretch overflow-hidden rounded-md border border-input bg-background focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-2 sm:hidden">
         <Button
           type="button"
-          variant="outline"
+          variant="ghost"
           size="icon"
           aria-label={`Kurangi ${label}`}
           title={`Kurangi ${label}`}
           disabled={disabled || value <= min}
           onClick={() => updateValue(value - 1)}
-          className="h-11 w-11 shrink-0 rounded-md"
+          className="h-full w-11 shrink-0 rounded-none border-r border-border px-0"
         >
-          <Minus className="h-4 w-4" />
+          <Minus className="h-5 w-5" />
         </Button>
         <input
-          type="number"
-          min={min}
-          max={max}
-          step={1}
+          type="text"
           inputMode="numeric"
+          pattern="[0-9]*"
           value={value}
           disabled={disabled}
           aria-label={`${label}, jumlah kesalahan`}
           onChange={(event) => handleInputChange(event.target.value)}
-          className="field-input h-11 min-w-0 flex-1 px-2 text-center text-base tabular-nums"
+          className="h-full min-w-0 flex-1 border-0 bg-transparent px-1 text-center text-xl font-bold tabular-nums text-foreground outline-none focus:ring-0 focus:ring-offset-0 disabled:opacity-60"
         />
         <Button
           type="button"
-          variant="outline"
+          variant="ghost"
           size="icon"
           aria-label={`Tambah ${label}`}
           title={`Tambah ${label}`}
           disabled={disabled || (max !== undefined && value >= max)}
           onClick={() => updateValue(value + 1)}
-          className="h-11 w-11 shrink-0 rounded-md"
+          className="h-full w-11 shrink-0 rounded-none border-l border-border px-0"
         >
-          <Plus className="h-4 w-4" />
+          <Plus className="h-5 w-5" />
         </Button>
       </div>
     </div>

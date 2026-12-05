@@ -87,8 +87,7 @@ export const EBTA_ITEMS = [
   "EBTA 3",
   "EBTA 4",
   "EBTA 5",
-  "Iqra 6 - Halaman Acak 1",
-  "Iqra 6 - Halaman Acak 2",
+  "EBTA 6",
 ];
 
 function numberOrZero(value: unknown): number {
@@ -285,6 +284,73 @@ export function calculateTahsinDasarResult(
   return getGrading(nilaiAkhir);
 }
 
+export function getTahsinDasarCap(classGrade: number, iqraLevel: number): number {
+  const safeClassGrade = Math.min(6, Math.max(1, Math.floor(classGrade) || 1));
+  const safeIqraLevel = Math.min(6, Math.max(1, Math.floor(iqraLevel) || 1));
+  const maxCap = safeClassGrade <= 3 ? 86 : safeClassGrade <= 5 ? 80 : 76;
+
+  return 65 + (safeIqraLevel - 1) * ((maxCap - 65) / 5);
+}
+
+export function getTahsinDasarGrading(nilai: number): {
+  nilaiAkhir: number;
+  status: "Lulus" | "Tidak Lulus";
+  grade: string;
+  predikat: string;
+} {
+  const nilaiAkhir = Math.round(Number(nilai) || 0);
+  const status = nilaiAkhir >= 60 ? "Lulus" : "Tidak Lulus";
+
+  if (nilaiAkhir >= 96) {
+    return { nilaiAkhir, status, grade: "A+", predikat: "Mumtaz Murtafi" };
+  }
+  if (nilaiAkhir >= 90) {
+    return { nilaiAkhir, status, grade: "A", predikat: "Mumtaz" };
+  }
+  if (nilaiAkhir >= 86) {
+    return { nilaiAkhir, status, grade: "B+", predikat: "Jayyid Jiddan" };
+  }
+  if (nilaiAkhir >= 70) {
+    return { nilaiAkhir, status, grade: "B", predikat: "Jayyid" };
+  }
+  if (nilaiAkhir >= 60) {
+    return { nilaiAkhir, status, grade: "C", predikat: "Maqbul" };
+  }
+  return { nilaiAkhir, status, grade: "D", predikat: "Rosib" };
+}
+
+export function calculateTahsinDasarCappedResult(
+  entries: TahsinDasarEntry[],
+  config: TahsinPenaltyConfig,
+  classGrade: number,
+  iqraLevel: number,
+  rumus: RumusVersion = "baru"
+): {
+  nilaiAkhir: number;
+  status: "Lulus" | "Tidak Lulus";
+  grade: string;
+  predikat: string;
+  rataRataSkorMentah: number;
+  ambangBatas: number;
+  skorMentah: number[];
+} {
+  const ambangBatas = getTahsinDasarCap(classGrade, iqraLevel);
+  const skorMentah = entries.map((entry) =>
+    calculateNilaiTahsinDasar(entry, config, rumus)
+  );
+  const rataRataSkorMentah = skorMentah.length
+    ? skorMentah.reduce((total, score) => total + score, 0) / skorMentah.length
+    : 0;
+  const nilaiAkhir = Math.round((ambangBatas * rataRataSkorMentah) / 100);
+
+  return {
+    ...getTahsinDasarGrading(nilaiAkhir),
+    rataRataSkorMentah,
+    ambangBatas,
+    skorMentah,
+  };
+}
+
 export function calculateTahsinLanjutanResult(
   entries: TahsinLanjutanEntry[],
   config: TahsinPenaltyConfig,
@@ -319,6 +385,42 @@ export function calculateTahsinLanjutanResult(
   }
 
   return getGrading(nilaiAkhir);
+}
+
+export function calculateTahsinLanjutanCappedResult(
+  entries: TahsinLanjutanEntry[],
+  config: TahsinPenaltyConfig,
+  penaltiWaqaf: number,
+  waqafTest: WaqafSymbolTest,
+  rumus: RumusVersion = "baru"
+): {
+  nilaiAkhir: number;
+  status: "Lulus" | "Tidak Lulus";
+  grade: string;
+  predikat: string;
+  rataRataSkorMentah: number;
+  ambangBatas: number;
+  skorMentah: number[];
+} {
+  const ambangBatas = 92;
+  const skorMentah = entries.map((entry) =>
+    calculateNilaiTahsinLanjutan(entry, config, penaltiWaqaf, rumus)
+  );
+  const rataRataSkorMentah = skorMentah.length
+    ? skorMentah.reduce((total, score) => total + score, 0) / skorMentah.length
+    : 0;
+  let nilaiAkhir = Math.round((ambangBatas * rataRataSkorMentah) / 100);
+
+  if (!isWaqafTestPassed(waqafTest)) {
+    nilaiAkhir = Math.min(nilaiAkhir, 70);
+  }
+
+  return {
+    ...getGrading(nilaiAkhir),
+    rataRataSkorMentah,
+    ambangBatas,
+    skorMentah,
+  };
 }
 
 function getGrading(nilaiAkhir: number): {

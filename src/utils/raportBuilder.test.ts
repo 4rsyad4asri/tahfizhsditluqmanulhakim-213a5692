@@ -48,4 +48,28 @@ describe("raportBuilder", () => {
     expect(defaults.address).toContain("Jl. Jati No.4");
     expect(overridden.headmaster).toBe("Kepala Sekolah Baru");
   });
+
+  it("keeps saved values for historical Tahsin Dasar exams", () => {
+    const data = buildRaportData(
+      {
+        id: "ujian-tahsin-lama",
+        mode: "Tahsin Dasar",
+        nilai_akhir: 89,
+        status: "Lulus",
+        grade: "B+",
+        tanggal: "2026-04-16",
+        nilai_aspek: {
+          rumus: "baru",
+          entries: [{ nama_ebta: "EBTA 1", kelancaran: 90 }],
+          config: { penalti_lahn_jali: 2, penalti_lahn_khofi: 1, bobot_kelancaran: 40 },
+        },
+      },
+      "Siswa",
+      "Kelas 1A"
+    );
+
+    expect(data.nilaiAkhir).toBe(89);
+    expect(data.status).toBe("Lulus");
+    expect(data.grade).toBe("B+");
+  });
 });

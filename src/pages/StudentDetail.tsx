@@ -698,6 +698,7 @@ const StudentDetail = () => {
 
                 {showUjianForm && ujianMode === "Tahsin Dasar" && (
                   <UjianTahsinDasarForm
+                    classGrade={classInfo?.grade ?? null}
                     onCancel={() => { setShowUjianForm(false); setUjianMode(null); }}
                     onSubmit={(formData) => {
                       if (!studentId) return;
@@ -706,6 +707,11 @@ const StudentDetail = () => {
                         mode: "Tahsin Dasar",
                         nilai_aspek: {
                           rumus: "baru",
+                          scoringModel: "iqra-cap-v1",
+                          kelas: formData.kelas,
+                          iqraLevel: formData.iqraLevel,
+                          rataRataSkorMentah: formData.rataRataSkorMentah,
+                          ambangBatas: formData.ambangBatas,
                           entries: formData.entries,
                           config: formData.config,
                           predikat: formData.predikat,
@@ -737,6 +743,9 @@ const StudentDetail = () => {
                         mode: "Tahsin Lanjutan",
                         nilai_aspek: {
                           rumus: "baru",
+                          scoringModel: "cap-v1",
+                          rataRataSkorMentah: formData.rataRataSkorMentah,
+                          ambangBatas: formData.ambangBatas,
                           entries: formData.entries,
                           config: formData.config,
                           penaltiWaqaf: formData.penaltiWaqaf,

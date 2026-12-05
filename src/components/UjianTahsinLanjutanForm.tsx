@@ -16,7 +16,7 @@ import {
   createEmptyTahsinLanjutanEntry,
   createEmptyWaqafTest,
   calculateNilaiTahsinLanjutan,
-  calculateTahsinLanjutanResult,
+  calculateTahsinLanjutanCappedResult,
 } from "@/data/tahsinScoring";
 
 const KELANCARAN_OPTIONS = [
@@ -35,6 +35,8 @@ interface Props {
     waqafTest: WaqafSymbolTest;
     catatan_guru: string;
     nilaiAkhir: number;
+    rataRataSkorMentah: number;
+    ambangBatas: number;
     status: "Lulus" | "Tidak Lulus";
     grade: string;
     predikat: string;
@@ -91,7 +93,7 @@ export default function UjianTahsinLanjutanForm({
     setEntries(entries.filter((_, i) => i !== index));
   };
 
-  const result = calculateTahsinLanjutanResult(
+  const result = calculateTahsinLanjutanCappedResult(
     entries,
     config,
     penaltiWaqaf,
@@ -107,7 +109,12 @@ export default function UjianTahsinLanjutanForm({
       penaltiWaqaf,
       waqafTest,
       catatan_guru: catatanGuru,
-      ...result,
+      nilaiAkhir: result.nilaiAkhir,
+      rataRataSkorMentah: result.rataRataSkorMentah,
+      ambangBatas: result.ambangBatas,
+      status: result.status,
+      grade: result.grade,
+      predikat: result.predikat,
       tanggal,
       waktu,
     });
@@ -155,7 +162,7 @@ export default function UjianTahsinLanjutanForm({
       <div className="p-4 max-sm:p-3 rounded-lg border border-border bg-muted/40 space-y-3">
         <div className="flex items-center justify-between">
           <h5 className="text-sm font-semibold text-foreground flex items-center gap-1.5">
-            Rumus & Bobot Penilaian
+            Rumus Nilai & Penalti
           </h5>
           <button
             onClick={() => setShowConfig(!showConfig)}
@@ -208,14 +215,12 @@ export default function UjianTahsinLanjutanForm({
               Kelancaran
             </p>
             <p className="text-[10px] text-muted-foreground">Skor 60-100</p>
-            <p className="text-xs font-bold text-primary mt-1">
-              Bobot: {config.bobot_kelancaran}%
-            </p>
+            <p className="text-xs font-bold text-primary mt-1">Menjadi skor mentah</p>
           </div>
         </div>
 
         {showConfig && (
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-3 p-3 rounded-md bg-background border border-border">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 p-3 rounded-md bg-background border border-border">
             <div>
               <label className="block text-xs font-medium text-muted-foreground mb-1">
                 Penalti Lahn Jali
@@ -270,24 +275,6 @@ export default function UjianTahsinLanjutanForm({
               />
             </div>
 
-            <div>
-              <label className="block text-xs font-medium text-muted-foreground mb-1">
-                Bobot Kelancaran (%)
-              </label>
-              <input
-                type="number"
-                min={0}
-                max={100}
-                value={config.bobot_kelancaran}
-                onChange={(e) =>
-                  setConfig({
-                    ...config,
-                    bobot_kelancaran: parseInt(e.target.value) || 0,
-                  })
-                }
-                className="w-full px-3 py-2 rounded-md border border-input bg-background text-foreground text-sm focus:outline-none focus:ring-2 focus:ring-ring"
-              />
-            </div>
           </div>
         )}
 
@@ -296,13 +283,11 @@ export default function UjianTahsinLanjutanForm({
             Rumus Nilai Per Surat (Tahsin Lanjutan):
           </p>
           <p className="text-xs text-muted-foreground font-mono bg-background/80 px-2 py-1 rounded">
-            Koreksi = Kelancaran - (LJ x {config.penalti_lahn_jali}) - (LK x{" "}
+            Skor mentah = Kelancaran - (LJ x {config.penalti_lahn_jali}) - (LK x{" "}
             {config.penalti_lahn_khofi}) - (Waqaf x {penaltiWaqaf})
           </p>
           <p className="text-xs font-semibold text-primary font-mono bg-background/80 px-2 py-1 rounded">
-            Nilai akhir = Kelancaran - ({config.penalti_lahn_jali} x LJ) - (
-            {config.penalti_lahn_khofi} x LK) - ({penaltiWaqaf} x Waqaf &
-            Ibtida)
+            Nilai akhir = 92 x Rata-rata skor mentah / 100
           </p>
         </div>
         <details className="sm:hidden rounded-md bg-accent/50 border border-border p-3">
@@ -311,12 +296,11 @@ export default function UjianTahsinLanjutanForm({
           </summary>
           <div className="mt-2 space-y-1">
             <p className="text-xs text-muted-foreground font-mono bg-background/80 px-2 py-1 rounded">
-              Koreksi = Kelancaran - (LJ x {config.penalti_lahn_jali}) - (LK x {" "}
+              Skor mentah = Kelancaran - (LJ x {config.penalti_lahn_jali}) - (LK x {" "}
               {config.penalti_lahn_khofi}) - (Waqaf x {penaltiWaqaf})
             </p>
             <p className="text-xs font-semibold text-primary font-mono bg-background/80 px-2 py-1 rounded">
-              Nilai akhir = Kelancaran - ({config.penalti_lahn_jali} x LJ) - ({" "}
-              {config.penalti_lahn_khofi} x LK) - ({penaltiWaqaf} x Waqaf & Ibtida)
+              Nilai akhir = 92 x Rata-rata skor mentah / 100
             </p>
           </div>
         </details>
@@ -603,6 +587,19 @@ export default function UjianTahsinLanjutanForm({
             <p className="text-xs text-muted-foreground">Grade {result.grade}</p>
           </div>
         </div>
+        <div className="mt-3 grid grid-cols-2 gap-x-4 gap-y-1 border-t border-current/10 pt-3 text-xs">
+          <span className="text-muted-foreground">Rata-rata skor mentah</span>
+          <span className="text-right font-semibold">
+            {new Intl.NumberFormat("id-ID", { maximumFractionDigits: 1 }).format(result.rataRataSkorMentah)}
+          </span>
+          <span className="text-muted-foreground">Ambang batas maksimal</span>
+          <span className="text-right font-semibold">{result.ambangBatas}</span>
+          <span className="text-muted-foreground">KKM lulus</span>
+          <span className="text-right font-semibold">70</span>
+        </div>
+        <p className="mt-2 text-[11px] text-muted-foreground">
+          92 × {new Intl.NumberFormat("id-ID", { maximumFractionDigits: 1 }).format(result.rataRataSkorMentah)} ÷ 100 = {result.nilaiAkhir}
+        </p>
       </div>
 
       <div className="flex gap-2 justify-end">

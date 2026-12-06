@@ -7,6 +7,7 @@ Panduan ini berlaku untuk semua AI agent yang bekerja di repo web Tahfizh SDIT L
 - Kerjakan perubahan secara sempit sesuai permintaan pengguna. Jangan membuat fitur baru, mengubah alur lama, atau merapikan kode di luar area tugas tanpa izin.
 - Baca file terkait sebelum mengedit. Ikuti pola komponen, hook, helper, Supabase query, dan styling yang sudah ada.
 - Jangan mengubah rumus nilai, logika kelulusan, status sertifikasi, struktur database, data lama, atau migrasi Supabase tanpa instruksi eksplisit.
+- Keep new scoring versions exam-specific and keep stored historical values authoritative, so formula upgrades never silently recalculate earlier exams.
 - Jangan menghapus siswa, kelas, ujian, rapor, sertifikat, rekap, token verifikasi, atau data historis apa pun kecuali pengguna meminta dengan jelas.
 - Untuk perubahan UI laporan, PDF, preview, export, dan public verification, cari helper bersama lebih dulu agar hasilnya konsisten di semua permukaan.
 - Untuk perubahan dashboard/rekap, pertahankan filter dan data existing. Jika membuat kartu statistik atau chart interaktif, pastikan kliknya memfilter tabel detail yang sama.

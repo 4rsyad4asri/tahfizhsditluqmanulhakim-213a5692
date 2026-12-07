@@ -1,16 +1,23 @@
-import { useState } from "react";
-import { ArrowLeft, Settings2, Trash2, Calendar, Clock } from "lucide-react";
+import { useEffect, useState } from "react";
+import { ArrowLeft, Settings2, Calendar, Clock, Loader2, Plus, Minus, Save } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { MobileErrorCounter } from "@/components/MobileErrorCounter";
+import { useAuthContext } from "@/contexts/AuthContext";
+import { supabase } from "@/integrations/supabase/client";
+import { toast } from "sonner";
 import {
   TahsinDasarEntry,
   TahsinPenaltyConfig,
   DEFAULT_TAHSIN_DASAR_CONFIG,
+  DEFAULT_TAHSIN_DASAR_KELANCARAN,
+  TAHSIN_DASAR_KELANCARAN_OPTIONS,
   EBTA_ITEMS,
   createEmptyTahsinDasarEntry,
   calculateNilaiTahsinDasar,
   calculateTahsinDasarCappedResult,
+  getTahsinDasarEbtaNames,
   getTahsinDasarCap,
+  normalizeTahsinDasarDefaultKelancaran,
 } from "@/data/tahsinScoring";
 
 const KELANCARAN_OPTIONS = [
@@ -20,6 +27,8 @@ const KELANCARAN_OPTIONS = [
   { value: 70, label: "Kurang Lancar (70)" },
   { value: 60, label: "Tidak Lancar (60)" },
 ];
+
+const DEFAULT_KELANCARAN_SETTING_ID = "tahsin-dasar-default-kelancaran";
 
 interface Props {
   classGrade: number | null;
@@ -48,8 +57,9 @@ export default function UjianTahsinDasarForm({
   onCancel,
   isPending,
 }: Props) {
+  const { isAdmin, user } = useAuthContext();
   const [entries, setEntries] = useState<TahsinDasarEntry[]>(
-    EBTA_ITEMS.map((name) => createEmptyTahsinDasarEntry(name))
+    getTahsinDasarEbtaNames(1).map((name) => createEmptyTahsinDasarEntry(name))
   );
 
   const [config, setConfig] = useState<TahsinPenaltyConfig>({
@@ -59,6 +69,46 @@ export default function UjianTahsinDasarForm({
   const [showConfig, setShowConfig] = useState(false);
   const [catatanGuru, setCatatanGuru] = useState("");
   const [iqraLevel, setIqraLevel] = useState(1);
+  const [defaultKelancaran, setDefaultKelancaran] = useState(DEFAULT_TAHSIN_DASAR_KELANCARAN);
+  const [formDefaultKelancaran, setFormDefaultKelancaran] = useState(DEFAULT_TAHSIN_DASAR_KELANCARAN);
+  const [pendingDefaultKelancaran, setPendingDefaultKelancaran] = useState(DEFAULT_TAHSIN_DASAR_KELANCARAN);
+  const [settingsLoading, setSettingsLoading] = useState(true);
+  const [settingsLoadError, setSettingsLoadError] = useState(false);
+  const [settingsAttempt, setSettingsAttempt] = useState(0);
+  const [savingDefaultKelancaran, setSavingDefaultKelancaran] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+
+    const loadDefaultKelancaran = async () => {
+      setSettingsLoading(true);
+      setSettingsLoadError(false);
+      const { data, error } = await supabase
+        .from("app_settings")
+        .select("value")
+        .eq("id", DEFAULT_KELANCARAN_SETTING_ID)
+        .maybeSingle();
+
+      if (!active) return;
+      if (error) {
+        setSettingsLoadError(true);
+        setSettingsLoading(false);
+        return;
+      }
+
+      const savedDefault = normalizeTahsinDasarDefaultKelancaran(data?.value);
+      setDefaultKelancaran(savedDefault);
+      setFormDefaultKelancaran(savedDefault);
+      setPendingDefaultKelancaran(savedDefault);
+      setEntries((current) => current.map((entry) => ({ ...entry, kelancaran: savedDefault })));
+      setSettingsLoading(false);
+    };
+
+    void loadDefaultKelancaran();
+    return () => {
+      active = false;
+    };
+  }, [settingsAttempt]);
 
   const now = new Date();
   const [tanggal, setTanggal] = useState(now.toISOString().split("T")[0]);
@@ -77,9 +127,45 @@ export default function UjianTahsinDasarForm({
     setEntries(updated);
   };
 
-  const removeEntry = (index: number) => {
-    if (entries.length <= 1) return;
-    setEntries(entries.filter((_, i) => i !== index));
+  const handleIqraLevelChange = (level: number) => {
+    setIqraLevel(level);
+    setEntries((current) => {
+      const existingEntries = new Map(current.map((entry) => [entry.nama_ebta, entry]));
+      return getTahsinDasarEbtaNames(level).map(
+        (name) => existingEntries.get(name) ?? createEmptyTahsinDasarEntry(name, formDefaultKelancaran)
+      );
+    });
+  };
+
+  const toggleCurrentIqraEbta = () => {
+    if (iqraLevel <= 1) return;
+    const latestEbtaName = `EBTA ${iqraLevel}`;
+    setEntries((current) => {
+      const includeLatest = !current.some((entry) => entry.nama_ebta === latestEbtaName);
+      const existingEntries = new Map(current.map((entry) => [entry.nama_ebta, entry]));
+      return getTahsinDasarEbtaNames(iqraLevel, includeLatest).map(
+        (name) => existingEntries.get(name) ?? createEmptyTahsinDasarEntry(name, formDefaultKelancaran)
+      );
+    });
+  };
+
+  const saveDefaultKelancaran = async () => {
+    if (!isAdmin || !user?.id) return;
+    setSavingDefaultKelancaran(true);
+    const { error } = await supabase.from("app_settings").upsert({
+      id: DEFAULT_KELANCARAN_SETTING_ID,
+      value: pendingDefaultKelancaran,
+      updated_by: user.id,
+    });
+    setSavingDefaultKelancaran(false);
+
+    if (error) {
+      toast.error("Default kelancaran belum berhasil disimpan.");
+      return;
+    }
+
+    setDefaultKelancaran(pendingDefaultKelancaran);
+    toast.success("Default kelancaran untuk form baru berhasil disimpan.");
   };
 
   const hasClassGrade = typeof classGrade === "number" && Number.isInteger(classGrade) && classGrade >= 1 && classGrade <= 6;
@@ -90,21 +176,8 @@ export default function UjianTahsinDasarForm({
     scoringClassGrade,
     iqraLevel
   );
-  const missingEbta = EBTA_ITEMS.filter(
-    (name) => !entries.some((entry) => entry.nama_ebta === name)
-  );
   const formattedScore = (value: number) =>
     new Intl.NumberFormat("id-ID", { maximumFractionDigits: 1 }).format(value);
-
-  const restoreEbta = () => {
-    const nextName = missingEbta[0];
-    if (!nextName) return;
-    setEntries(
-      [...entries, createEmptyTahsinDasarEntry(nextName)].sort(
-        (a, b) => EBTA_ITEMS.indexOf(a.nama_ebta) - EBTA_ITEMS.indexOf(b.nama_ebta)
-      )
-    );
-  };
 
   const handleSubmit = () => {
     if (!hasClassGrade) return;
@@ -124,6 +197,27 @@ export default function UjianTahsinDasarForm({
       waktu,
     });
   };
+
+  if (settingsLoading) {
+    return (
+      <div className="flex min-h-40 flex-col items-center justify-center gap-3 rounded-lg border border-border bg-card p-6 text-center">
+        <Loader2 className="h-6 w-6 animate-spin text-primary" />
+        <p className="text-sm text-muted-foreground">Memuat nilai awal kelancaran…</p>
+      </div>
+    );
+  }
+
+  if (settingsLoadError) {
+    return (
+      <div className="flex min-h-40 flex-col items-center justify-center gap-3 rounded-lg border border-border bg-card p-6 text-center">
+        <p className="text-sm text-foreground">Nilai awal kelancaran belum dapat dimuat.</p>
+        <div className="flex gap-2">
+          <Button type="button" variant="outline" onClick={onCancel}>Kembali</Button>
+          <Button type="button" onClick={() => setSettingsAttempt((attempt) => attempt + 1)}>Coba lagi</Button>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="bg-card rounded-lg border border-border p-5 max-sm:p-3 shadow-card animate-scale-in space-y-4 max-sm:space-y-3">
@@ -186,7 +280,7 @@ export default function UjianTahsinDasarForm({
             <select
               id="tahsin-dasar-iqra-level"
               value={iqraLevel}
-              onChange={(event) => setIqraLevel(Number(event.target.value))}
+              onChange={(event) => handleIqraLevelChange(Number(event.target.value))}
               className="w-full min-h-10 px-3 py-2 rounded-md border border-input bg-background text-foreground text-sm focus:outline-none focus:ring-2 focus:ring-ring"
             >
               {Array.from({ length: 6 }, (_, index) => index + 1).map((level) => (
@@ -296,6 +390,40 @@ export default function UjianTahsinDasarForm({
               />
             </div>
 
+            {isAdmin && (
+              <div className="sm:col-span-2 rounded-md border border-primary/20 bg-primary/5 p-3">
+                <label htmlFor="tahsin-dasar-default-kelancaran" className="mb-1 block text-xs font-semibold text-foreground">
+                  Default Kelancaran untuk form baru
+                </label>
+                <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+                  <select
+                    id="tahsin-dasar-default-kelancaran"
+                    value={pendingDefaultKelancaran}
+                    onChange={(event) => setPendingDefaultKelancaran(normalizeTahsinDasarDefaultKelancaran(event.target.value))}
+                    className="min-h-10 flex-1 rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-ring"
+                  >
+                    {TAHSIN_DASAR_KELANCARAN_OPTIONS.map((value) => (
+                      <option key={value} value={value}>
+                        {KELANCARAN_OPTIONS.find((option) => option.value === value)?.label ?? value}
+                      </option>
+                    ))}
+                  </select>
+                  <Button
+                    type="button"
+                    size="sm"
+                    onClick={() => void saveDefaultKelancaran()}
+                    disabled={savingDefaultKelancaran || pendingDefaultKelancaran === defaultKelancaran}
+                  >
+                    {savingDefaultKelancaran ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
+                    Simpan default
+                  </Button>
+                </div>
+                <p className="mt-2 text-[11px] text-muted-foreground">
+                  Berlaku untuk form ujian baru semua penguji. Nilai tiap butir tetap dapat disesuaikan.
+                </p>
+              </div>
+            )}
+
           </div>
         )}
 
@@ -330,12 +458,21 @@ export default function UjianTahsinDasarForm({
       <div className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <p className="text-sm font-semibold text-foreground">Butir EBTA yang diuji</p>
-          {missingEbta.length > 0 && (
-            <Button type="button" variant="outline" size="sm" onClick={restoreEbta}>
-              Pulihkan {missingEbta[0]}
+          {iqraLevel > 1 && (
+            <Button type="button" variant="outline" size="sm" onClick={toggleCurrentIqraEbta}>
+              {entries.some((entry) => entry.nama_ebta === `EBTA ${iqraLevel}`) ? (
+                <><Minus className="mr-1 h-4 w-4" /> Hapus EBTA {iqraLevel}</>
+              ) : (
+                <><Plus className="mr-1 h-4 w-4" /> Tambah EBTA {iqraLevel}</>
+              )}
             </Button>
           )}
         </div>
+        <p className="text-xs text-muted-foreground">
+          {iqraLevel === 1
+            ? "Iqra 1 menggunakan EBTA 1."
+            : `EBTA 1–${iqraLevel - 1} tampil sebagai soal dasar; EBTA ${iqraLevel} dapat ditambahkan untuk jilid yang sedang dipelajari.`}
+        </p>
         {entries.map((entry, index) => (
           <div
             key={index}
@@ -346,15 +483,6 @@ export default function UjianTahsinDasarForm({
                 {entry.nama_ebta}
               </h5>
 
-              {entries.length > 1 && (
-                <button
-                  onClick={() => removeEntry(index)}
-                  className="text-destructive hover:text-destructive/80"
-                  title="Hapus"
-                >
-                  <Trash2 className="w-4 h-4" />
-                </button>
-              )}
             </div>
 
             <div className="p-3 max-sm:p-2 rounded-md bg-primary/10 border-2 border-primary/30">
@@ -375,7 +503,7 @@ export default function UjianTahsinDasarForm({
                 ))}
               </select>
               <p className="text-[10px] text-muted-foreground mt-1">
-                Default 90 - dapat diubah oleh penguji
+                Nilai awal {formDefaultKelancaran} - dapat diubah oleh penguji
               </p>
             </div>
 

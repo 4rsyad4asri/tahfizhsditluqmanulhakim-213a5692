@@ -1406,26 +1406,6 @@ export async function generateRaportPDF(
     visualLayout,
   );
 
-  const totalPages = doc.getNumberOfPages();
-
-  for (let i = 1; i <= totalPages; i++) {
-    doc.setPage(i);
-
-    doc.setFont("helvetica", "normal");
-    doc.setFontSize(6);
-    doc.setTextColor(140, 140, 140);
-
-    doc.text(`${header.schoolName} - ${header.programName}`, pageW / 2, pageH - 4, {
-      align: "center",
-    });
-
-    doc.text(`Hal ${i}/${totalPages}`, pageW - margin, pageH - 4, {
-      align: "right",
-    });
-
-    doc.text(nomor, margin, pageH - 4);
-  }
-
   return doc;
 }
 

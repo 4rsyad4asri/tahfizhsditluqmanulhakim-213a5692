@@ -90,6 +90,28 @@ export const EBTA_ITEMS = [
   "EBTA 6",
 ];
 
+export const DEFAULT_TAHSIN_DASAR_KELANCARAN = 100;
+export const TAHSIN_DASAR_KELANCARAN_OPTIONS = [100, 90, 80, 70, 60] as const;
+
+export function normalizeTahsinDasarDefaultKelancaran(value: unknown): number {
+  const parsedValue = typeof value === "number" ? value : Number(value);
+  return TAHSIN_DASAR_KELANCARAN_OPTIONS.includes(
+    parsedValue as (typeof TAHSIN_DASAR_KELANCARAN_OPTIONS)[number]
+  )
+    ? parsedValue
+    : DEFAULT_TAHSIN_DASAR_KELANCARAN;
+}
+
+export function getTahsinDasarEbtaNames(
+  iqraLevel: number,
+  includeCurrentIqra = false
+): string[] {
+  const safeIqraLevel = Math.min(6, Math.max(1, Math.floor(iqraLevel) || 1));
+  const baseCount = safeIqraLevel === 1 ? 1 : safeIqraLevel - 1;
+  const itemCount = baseCount + (safeIqraLevel > 1 && includeCurrentIqra ? 1 : 0);
+  return EBTA_ITEMS.slice(0, itemCount);
+}
+
 function numberOrZero(value: unknown): number {
   return Number(value || 0);
 }
@@ -103,7 +125,8 @@ function getKesalahanQalqalah(entry: any): number {
 }
 
 export function createEmptyTahsinDasarEntry(
-  nama: string
+  nama: string,
+  kelancaran = DEFAULT_TAHSIN_DASAR_KELANCARAN
 ): TahsinDasarEntry {
   return {
     nama_ebta: nama,
@@ -114,7 +137,7 @@ export function createEmptyTahsinDasarEntry(
     kesalahan_qalqalah: 0,
     kesalahan_tajwid: 0,
     kesalahan_waqaf: 0,
-    kelancaran: 90,
+    kelancaran,
   };
 }
 

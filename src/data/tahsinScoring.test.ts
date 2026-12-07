@@ -7,6 +7,10 @@ import {
   createEmptyTahsinLanjutanEntry,
   DEFAULT_TAHSIN_DASAR_CONFIG,
   DEFAULT_TAHSIN_LANJUTAN_CONFIG,
+  DEFAULT_TAHSIN_DASAR_KELANCARAN,
+  TAHSIN_DASAR_KELANCARAN_OPTIONS,
+  normalizeTahsinDasarDefaultKelancaran,
+  getTahsinDasarEbtaNames,
   getTahsinDasarCap,
   getTahsinDasarGrading,
   EBTA_ITEMS,
@@ -23,6 +27,21 @@ describe("Tahsin Dasar new scoring rules", () => {
       "EBTA 5",
       "EBTA 6",
     ]);
+  });
+
+  it("uses EBTA items dynamically for the selected Iqra level", () => {
+    expect(getTahsinDasarEbtaNames(1)).toEqual(["EBTA 1"]);
+    expect(getTahsinDasarEbtaNames(3)).toEqual(["EBTA 1", "EBTA 2"]);
+    expect(getTahsinDasarEbtaNames(3, true)).toEqual(["EBTA 1", "EBTA 2", "EBTA 3"]);
+    expect(getTahsinDasarEbtaNames(6, true)).toEqual(EBTA_ITEMS);
+  });
+
+  it("defaults new Tahsin Dasar items to 100 and accepts only existing fluency options", () => {
+    expect(DEFAULT_TAHSIN_DASAR_KELANCARAN).toBe(100);
+    expect(TAHSIN_DASAR_KELANCARAN_OPTIONS).toEqual([100, 90, 80, 70, 60]);
+    expect(createEmptyTahsinDasarEntry("EBTA 1").kelancaran).toBe(100);
+    expect(normalizeTahsinDasarDefaultKelancaran("90")).toBe(90);
+    expect(normalizeTahsinDasarDefaultKelancaran(95)).toBe(100);
   });
 
   it("starts every Iqra cap at 65", () => {

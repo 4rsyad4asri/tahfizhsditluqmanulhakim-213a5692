@@ -8,7 +8,8 @@ import {
   DEFAULT_TAHSIN_DASAR_CONFIG,
   DEFAULT_TAHSIN_LANJUTAN_CONFIG,
   DEFAULT_TAHSIN_DASAR_KELANCARAN,
-  TAHSIN_DASAR_KELANCARAN_OPTIONS,
+  MIN_TAHSIN_DASAR_KELANCARAN,
+  MAX_TAHSIN_DASAR_KELANCARAN,
   normalizeTahsinDasarDefaultKelancaran,
   getTahsinDasarEbtaNames,
   getTahsinDasarCap,
@@ -36,12 +37,15 @@ describe("Tahsin Dasar new scoring rules", () => {
     expect(getTahsinDasarEbtaNames(6, true)).toEqual(EBTA_ITEMS);
   });
 
-  it("defaults new Tahsin Dasar items to 100 and accepts only existing fluency options", () => {
+  it("defaults new Tahsin Dasar items to 100 and accepts Admin defaults from 60 through 100", () => {
     expect(DEFAULT_TAHSIN_DASAR_KELANCARAN).toBe(100);
-    expect(TAHSIN_DASAR_KELANCARAN_OPTIONS).toEqual([100, 90, 80, 70, 60]);
+    expect(MIN_TAHSIN_DASAR_KELANCARAN).toBe(60);
+    expect(MAX_TAHSIN_DASAR_KELANCARAN).toBe(100);
     expect(createEmptyTahsinDasarEntry("EBTA 1").kelancaran).toBe(100);
-    expect(normalizeTahsinDasarDefaultKelancaran("90")).toBe(90);
-    expect(normalizeTahsinDasarDefaultKelancaran(95)).toBe(100);
+    expect(normalizeTahsinDasarDefaultKelancaran("95")).toBe(95);
+    expect(normalizeTahsinDasarDefaultKelancaran(59)).toBe(100);
+    expect(normalizeTahsinDasarDefaultKelancaran(101)).toBe(100);
+    expect(normalizeTahsinDasarDefaultKelancaran(95.5)).toBe(100);
   });
 
   it("starts every Iqra cap at 65", () => {

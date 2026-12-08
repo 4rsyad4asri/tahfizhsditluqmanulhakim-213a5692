@@ -10,8 +10,8 @@ import {
   TahsinPenaltyConfig,
   DEFAULT_TAHSIN_DASAR_CONFIG,
   DEFAULT_TAHSIN_DASAR_KELANCARAN,
-  TAHSIN_DASAR_KELANCARAN_OPTIONS,
-  EBTA_ITEMS,
+  MIN_TAHSIN_DASAR_KELANCARAN,
+  MAX_TAHSIN_DASAR_KELANCARAN,
   createEmptyTahsinDasarEntry,
   calculateNilaiTahsinDasar,
   calculateTahsinDasarCappedResult,
@@ -150,7 +150,13 @@ export default function UjianTahsinDasarForm({
   };
 
   const saveDefaultKelancaran = async () => {
-    if (!isAdmin || !user?.id) return;
+    if (
+      !isAdmin ||
+      !user?.id ||
+      !Number.isInteger(pendingDefaultKelancaran) ||
+      pendingDefaultKelancaran < MIN_TAHSIN_DASAR_KELANCARAN ||
+      pendingDefaultKelancaran > MAX_TAHSIN_DASAR_KELANCARAN
+    ) return;
     setSavingDefaultKelancaran(true);
     const { error } = await supabase.from("app_settings").upsert({
       id: DEFAULT_KELANCARAN_SETTING_ID,
@@ -396,30 +402,34 @@ export default function UjianTahsinDasarForm({
                   Default Kelancaran untuk form baru
                 </label>
                 <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-                  <select
+                  <input
+                    type="number"
                     id="tahsin-dasar-default-kelancaran"
+                    min={MIN_TAHSIN_DASAR_KELANCARAN}
+                    max={MAX_TAHSIN_DASAR_KELANCARAN}
+                    step={1}
                     value={pendingDefaultKelancaran}
-                    onChange={(event) => setPendingDefaultKelancaran(normalizeTahsinDasarDefaultKelancaran(event.target.value))}
+                    onChange={(event) => setPendingDefaultKelancaran(Number(event.target.value))}
                     className="min-h-10 flex-1 rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-ring"
-                  >
-                    {TAHSIN_DASAR_KELANCARAN_OPTIONS.map((value) => (
-                      <option key={value} value={value}>
-                        {KELANCARAN_OPTIONS.find((option) => option.value === value)?.label ?? value}
-                      </option>
-                    ))}
-                  </select>
+                  />
                   <Button
                     type="button"
                     size="sm"
                     onClick={() => void saveDefaultKelancaran()}
-                    disabled={savingDefaultKelancaran || pendingDefaultKelancaran === defaultKelancaran}
+                    disabled={
+                      savingDefaultKelancaran ||
+                      !Number.isInteger(pendingDefaultKelancaran) ||
+                      pendingDefaultKelancaran < MIN_TAHSIN_DASAR_KELANCARAN ||
+                      pendingDefaultKelancaran > MAX_TAHSIN_DASAR_KELANCARAN ||
+                      pendingDefaultKelancaran === defaultKelancaran
+                    }
                   >
                     {savingDefaultKelancaran ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
                     Simpan default
                   </Button>
                 </div>
                 <p className="mt-2 text-[11px] text-muted-foreground">
-                  Berlaku untuk form ujian baru semua penguji. Nilai tiap butir tetap dapat disesuaikan.
+                  Masukkan nilai bulat {MIN_TAHSIN_DASAR_KELANCARAN}–{MAX_TAHSIN_DASAR_KELANCARAN}. Berlaku untuk form baru; nilai tiap butir tetap dapat disesuaikan.
                 </p>
               </div>
             )}
@@ -496,6 +506,9 @@ export default function UjianTahsinDasarForm({
                 }
                 className="w-full max-sm:min-h-11 px-3 py-2 rounded-md border border-input bg-background text-foreground text-sm focus:outline-none focus:ring-2 focus:ring-ring"
               >
+                {!KELANCARAN_OPTIONS.some((option) => option.value === entry.kelancaran) && (
+                  <option value={entry.kelancaran}>Default Admin ({entry.kelancaran})</option>
+                )}
                 {KELANCARAN_OPTIONS.map((opt) => (
                   <option key={opt.value} value={opt.value}>
                     {opt.label}

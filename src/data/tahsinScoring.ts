@@ -91,13 +91,14 @@ export const EBTA_ITEMS = [
 ];
 
 export const DEFAULT_TAHSIN_DASAR_KELANCARAN = 100;
-export const TAHSIN_DASAR_KELANCARAN_OPTIONS = [100, 90, 80, 70, 60] as const;
+export const MIN_TAHSIN_DASAR_KELANCARAN = 60;
+export const MAX_TAHSIN_DASAR_KELANCARAN = 100;
 
 export function normalizeTahsinDasarDefaultKelancaran(value: unknown): number {
   const parsedValue = typeof value === "number" ? value : Number(value);
-  return TAHSIN_DASAR_KELANCARAN_OPTIONS.includes(
-    parsedValue as (typeof TAHSIN_DASAR_KELANCARAN_OPTIONS)[number]
-  )
+  return Number.isInteger(parsedValue) &&
+    parsedValue >= MIN_TAHSIN_DASAR_KELANCARAN &&
+    parsedValue <= MAX_TAHSIN_DASAR_KELANCARAN
     ? parsedValue
     : DEFAULT_TAHSIN_DASAR_KELANCARAN;
 }

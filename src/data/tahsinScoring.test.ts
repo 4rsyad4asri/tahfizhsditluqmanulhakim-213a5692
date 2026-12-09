@@ -32,8 +32,11 @@ describe("Tahsin Dasar new scoring rules", () => {
 
   it("uses EBTA items dynamically for the selected Iqra level", () => {
     expect(getTahsinDasarEbtaNames(1)).toEqual(["EBTA 1"]);
+    expect(getTahsinDasarEbtaNames(2)).toEqual(["EBTA 1"]);
+    expect(getTahsinDasarEbtaNames(2, true)).toEqual(["EBTA 1", "EBTA 2"]);
     expect(getTahsinDasarEbtaNames(3)).toEqual(["EBTA 1", "EBTA 2"]);
     expect(getTahsinDasarEbtaNames(3, true)).toEqual(["EBTA 1", "EBTA 2", "EBTA 3"]);
+    expect(getTahsinDasarEbtaNames(6)).toEqual(EBTA_ITEMS.slice(0, 5));
     expect(getTahsinDasarEbtaNames(6, true)).toEqual(EBTA_ITEMS);
   });
 
@@ -42,7 +45,10 @@ describe("Tahsin Dasar new scoring rules", () => {
     expect(MIN_TAHSIN_DASAR_KELANCARAN).toBe(60);
     expect(MAX_TAHSIN_DASAR_KELANCARAN).toBe(100);
     expect(createEmptyTahsinDasarEntry("EBTA 1").kelancaran).toBe(100);
+    expect(createEmptyTahsinDasarEntry("EBTA 1", 95).kelancaran).toBe(95);
+    expect(normalizeTahsinDasarDefaultKelancaran(60)).toBe(60);
     expect(normalizeTahsinDasarDefaultKelancaran("95")).toBe(95);
+    expect(normalizeTahsinDasarDefaultKelancaran(100)).toBe(100);
     expect(normalizeTahsinDasarDefaultKelancaran(59)).toBe(100);
     expect(normalizeTahsinDasarDefaultKelancaran(101)).toBe(100);
     expect(normalizeTahsinDasarDefaultKelancaran(95.5)).toBe(100);

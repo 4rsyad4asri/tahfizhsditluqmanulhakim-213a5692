@@ -161,7 +161,7 @@ export default function RaportPreviewDialog({
   const academicPeriod =
     activeUjian?.academic_period ||
     (activeUjian?.academic_years?.name && activeUjian?.academic_semesters
-      ? `${activeUjian.academic_years.name} · Semester ${activeUjian.academic_semesters.semester_number} ${activeUjian.academic_semesters.name}`
+      ? `${activeUjian.academic_years.name} · Semester ${activeUjian.academic_semesters.name}`
       : activeUjian?.academic_years?.name || undefined);
   const examinerId = activeUjian?.assessed_by as string | null | undefined;
   const [visualLayout, setVisualLayout] = useState<RaportVisualLayout>(() =>

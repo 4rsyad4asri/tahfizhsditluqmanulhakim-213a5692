@@ -323,21 +323,21 @@ export function getTahsinDasarGrading(nilai: number): {
   predikat: string;
 } {
   const nilaiAkhir = Math.round(Number(nilai) || 0);
-  const status = nilaiAkhir >= 60 ? "Lulus" : "Tidak Lulus";
+  const status = nilaiAkhir >= 50 ? "Lulus" : "Tidak Lulus";
 
-  if (nilaiAkhir >= 96) {
+  if (nilaiAkhir >= 81) {
     return { nilaiAkhir, status, grade: "A+", predikat: "Mumtaz Murtafi" };
   }
-  if (nilaiAkhir >= 83) {
+  if (nilaiAkhir >= 73) {
     return { nilaiAkhir, status, grade: "A", predikat: "Mumtaz" };
   }
-  if (nilaiAkhir >= 78) {
+  if (nilaiAkhir >= 65) {
     return { nilaiAkhir, status, grade: "B+", predikat: "Jayyid Jiddan" };
   }
-  if (nilaiAkhir >= 69) {
+  if (nilaiAkhir >= 57) {
     return { nilaiAkhir, status, grade: "B", predikat: "Jayyid" };
   }
-  if (nilaiAkhir >= 60) {
+  if (nilaiAkhir >= 50) {
     return { nilaiAkhir, status, grade: "C", predikat: "Maqbul" };
   }
   return { nilaiAkhir, status, grade: "D", predikat: "Rosib" };

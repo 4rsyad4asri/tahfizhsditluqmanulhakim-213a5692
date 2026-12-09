@@ -293,7 +293,7 @@ export default function RekapGlobal() {
           ? academicSemesterMap.get(syncedUjian.academic_semester_id)
           : null;
         const academicPeriod = academicYear && academicSemester
-          ? `${academicYear.name} · Semester ${academicSemester.semester_number} ${academicSemester.name}`
+          ? `${academicYear.name} · Semester ${academicSemester.name}`
           : academicYear?.name || "Data lama · Belum terikat semester";
         const ujianWithPeriod = {
           ...syncedUjian,

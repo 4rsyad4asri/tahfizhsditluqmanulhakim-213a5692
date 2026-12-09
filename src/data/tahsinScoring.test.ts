@@ -85,18 +85,25 @@ describe("Tahsin Dasar new scoring rules", () => {
     expect(result.nilaiAkhir).toBe(65);
   });
 
-  it("passes a score of 60 and fails a score of 59", () => {
-    const tepatKkm = getTahsinDasarGrading(60);
-    const diBawahKkm = getTahsinDasarGrading(59);
+  it("passes a score of 60 and fails a score of 49", () => {
+    const tepatKkm = getTahsinDasarGrading(50);
+    const diBawahKkm = getTahsinDasarGrading(49);
 
     expect(tepatKkm).toMatchObject({ status: "Lulus", grade: "C", predikat: "Maqbul" });
     expect(diBawahKkm).toMatchObject({ status: "Tidak Lulus", grade: "D", predikat: "Rosib" });
   });
 
-  it("uses the requested B band of 70 through 85", () => {
-    expect(getTahsinDasarGrading(70).grade).toBe("B");
-    expect(getTahsinDasarGrading(85).grade).toBe("B");
-    expect(getTahsinDasarGrading(86).grade).toBe("B+");
+  it("applies the updated Tahsin Dasar grade bands (A+ through D)", () => {
+    expect(getTahsinDasarGrading(49).grade).toBe("D");   // < 50
+    expect(getTahsinDasarGrading(50).grade).toBe("C");   // 50–56
+    expect(getTahsinDasarGrading(56).grade).toBe("C");
+    expect(getTahsinDasarGrading(57).grade).toBe("B");   // 57–64
+    expect(getTahsinDasarGrading(64).grade).toBe("B");
+    expect(getTahsinDasarGrading(65).grade).toBe("B+");  // 65–72
+    expect(getTahsinDasarGrading(72).grade).toBe("B+");
+    expect(getTahsinDasarGrading(73).grade).toBe("A");   // 73–80
+    expect(getTahsinDasarGrading(80).grade).toBe("A");
+    expect(getTahsinDasarGrading(81).grade).toBe("A+");  // 81+
   });
 
   it("leaves the previous uncapped calculation available for saved exams", () => {

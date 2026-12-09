@@ -328,13 +328,13 @@ export function getTahsinDasarGrading(nilai: number): {
   if (nilaiAkhir >= 96) {
     return { nilaiAkhir, status, grade: "A+", predikat: "Mumtaz Murtafi" };
   }
-  if (nilaiAkhir >= 90) {
+  if (nilaiAkhir >= 83) {
     return { nilaiAkhir, status, grade: "A", predikat: "Mumtaz" };
   }
-  if (nilaiAkhir >= 86) {
+  if (nilaiAkhir >= 78) {
     return { nilaiAkhir, status, grade: "B+", predikat: "Jayyid Jiddan" };
   }
-  if (nilaiAkhir >= 70) {
+  if (nilaiAkhir >= 69) {
     return { nilaiAkhir, status, grade: "B", predikat: "Jayyid" };
   }
   if (nilaiAkhir >= 60) {

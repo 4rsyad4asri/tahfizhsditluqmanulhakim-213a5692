@@ -632,7 +632,7 @@ export default function UjianTahsinDasarForm({
           <span className="text-muted-foreground">Ambang batas (Iqra {iqraLevel})</span>
           <span className="text-right font-semibold">{formattedScore(result.ambangBatas)}</span>
           <span className="text-muted-foreground">KKM lulus</span>
-          <span className="text-right font-semibold">60</span>
+          <span className="text-right font-semibold">50</span>
         </div>
         <p className="mt-2 text-[11px] text-muted-foreground">
           {formattedScore(result.ambangBatas)} × {formattedScore(result.rataRataSkorMentah)} ÷ 100 = {result.nilaiAkhir}

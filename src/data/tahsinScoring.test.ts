@@ -19,13 +19,14 @@ import {
 } from "@/data/tahsinScoring";
 
 describe("Tahsin Dasar new scoring rules", () => {
-  it("uses EBTA 1 through EBTA 6 as the six default items", () => {
+    it("uses EBTA 1 through EBTA 6 and Uji Halaman Terpilih as default items", () => {
     expect(EBTA_ITEMS).toEqual([
       "EBTA 1",
       "EBTA 2",
       "EBTA 3",
       "EBTA 4",
       "EBTA 5",
+      "IQRA'6 - Uji Halaman Terpilih",
       "EBTA 6",
     ]);
   });

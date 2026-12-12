@@ -9,6 +9,10 @@ describe("formatStudentName", () => {
     ["MUHAMMAD FAWWAZ AR-RASYID", "Muhammad Fawwaz Ar-Rasyid"],
     ["AQILA QURROTA 'AINI", "Aqila Qurrota 'Aini"],
     ["aqila qurrota ’aini", "Aqila Qurrota ’Aini"],
+    ["Muthi'Ah Azzahra", "Muthi'ah Azzahra"],
+    ["Sa'Ad Abdullah", "Sa'ad Abdullah"],
+    ["Syakura Haura 'Ainin", "Syakura Haura 'Ainin"],
+    ["Aqila Qurrota 'Aini", "Aqila Qurrota 'Aini"],
     ["  AHMAD   ZAIDAN  ", "Ahmad Zaidan"],
   ])("formats %j", (input, expected) => {
     expect(formatStudentName(input)).toBe(expected);

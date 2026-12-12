@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { ArrowLeft, Plus, Trash2, Info, Settings2, Calendar, Clock } from "lucide-react";
 import { MobileErrorCounter } from "@/components/MobileErrorCounter";
 import {
@@ -18,6 +18,9 @@ import {
   calculateNilaiTahsinLanjutan,
   calculateTahsinLanjutanResult,
 } from "@/data/tahsinScoring";
+import { supabase } from "@/integrations/supabase/client";
+import { useAuthContext } from "@/contexts/AuthContext";
+import { toast } from "sonner";
 
 const KELANCARAN_OPTIONS = [
   { value: 100, label: "Sangat Lancar (100)" },
@@ -50,8 +53,17 @@ export default function UjianTahsinLanjutanForm({
   onCancel,
   isPending,
 }: Props) {
+  const { isAdmin } = useAuthContext();
+
+  const [defaultKelancaran, setDefaultKelancaran] = useState<number>(100);
+  const [adminKelancaranInput, setAdminKelancaranInput] = useState<string>("100");
+  const [isSavingDefault, setIsSavingDefault] = useState(false);
+
   const [entries, setEntries] = useState<TahsinLanjutanEntry[]>(
-    Array.from({ length: 5 }, () => createEmptyTahsinLanjutanEntry())
+    Array.from({ length: 5 }, () => ({
+      ...createEmptyTahsinLanjutanEntry(),
+      kelancaran: 100,
+    }))
   );
 
   const [config, setConfig] = useState<TahsinPenaltyConfig>({
@@ -69,6 +81,90 @@ export default function UjianTahsinLanjutanForm({
   const [tanggal, setTanggal] = useState(now.toISOString().split("T")[0]);
   const [waktu, setWaktu] = useState(now.toTimeString().slice(0, 5));
 
+  // Ambil pengaturan default kelancaran sistem dari database
+  useEffect(() => {
+    let isMounted = true;
+    async function loadDefaultKelancaran() {
+      try {
+        const { data, error } = await supabase
+          .from("app_settings")
+          .select("value")
+          .eq("id", "tahsin-lanjutan-default-kelancaran")
+          .maybeSingle();
+
+        if (error) {
+          console.error("Gagal membaca default kelancaran:", error);
+          return;
+        }
+
+        if (data?.value) {
+          const rawVal =
+            (data.value as any)?.default_kelancaran ?? data.value;
+          const numeric =
+            typeof rawVal === "number" ? rawVal : parseInt(String(rawVal ?? ""), 10);
+          const normalized = !Number.isNaN(numeric)
+            ? Math.min(100, Math.max(60, Math.round(numeric)))
+            : 100;
+
+          if (isMounted) {
+            setDefaultKelancaran(normalized);
+            setAdminKelancaranInput(String(normalized));
+
+            // Terapkan nilai default sistem ke butir baris di form
+            setEntries((prev) =>
+              prev.map((item) => ({
+                ...item,
+                kelancaran: normalized,
+              }))
+            );
+          }
+        }
+      } catch (err) {
+        console.error("Error loading default kelancaran:", err);
+      }
+    }
+
+    loadDefaultKelancaran();
+    return () => {
+      isMounted = false;
+    };
+  }, []);
+
+  // Simpan nilai default kelancaran sistem (Khusus Admin)
+  const handleSaveDefaultKelancaran = async () => {
+    const parsed = parseInt(adminKelancaranInput, 10);
+    if (isNaN(parsed) || parsed < 60 || parsed > 100) {
+      toast.error("Nilai default kelancaran harus antara 60 dan 100");
+      return;
+    }
+
+    setIsSavingDefault(true);
+    try {
+      const { error } = await supabase.from("app_settings").upsert({
+        id: "tahsin-lanjutan-default-kelancaran",
+        value: { default_kelancaran: parsed },
+        updated_at: new Date().toISOString(),
+      });
+
+      if (error) throw error;
+
+      setDefaultKelancaran(parsed);
+      setEntries((prev) =>
+        prev.map((item) => ({
+          ...item,
+          kelancaran: parsed,
+        }))
+      );
+      toast.success(`Default kelancaran ${parsed} berhasil disimpan ke sistem`);
+    } catch (err: any) {
+      toast.error(
+        "Gagal menyimpan default kelancaran: " + (err.message || "Error")
+      );
+    } finally {
+      setIsSavingDefault(false);
+    }
+  };
+
   const updateEntry = (
     index: number,
     field: keyof TahsinLanjutanEntry,
@@ -83,7 +179,13 @@ export default function UjianTahsinLanjutanForm({
   };
 
   const addEntry = () => {
-    setEntries([...entries, createEmptyTahsinLanjutanEntry()]);
+    setEntries([
+      ...entries,
+      {
+        ...createEmptyTahsinLanjutanEntry(),
+        kelancaran: defaultKelancaran,
+      },
+    ]);
   };
 
   const removeEntry = (index: number) => {
@@ -155,18 +257,18 @@ export default function UjianTahsinLanjutanForm({
       <div className="p-4 max-sm:p-3 rounded-lg border border-border bg-muted/40 space-y-3">
         <div className="flex items-center justify-between">
           <h5 className="text-sm font-semibold text-foreground flex items-center gap-1.5">
-            Rumus Nilai & Penalti
+            Rumus & Penalti Penilaian
           </h5>
           <button
             onClick={() => setShowConfig(!showConfig)}
             className="flex items-center gap-1 text-xs text-primary hover:underline"
           >
             <Settings2 className="w-3.5 h-3.5" />
-            {showConfig ? "Tutup Pengaturan" : "Edit Penalti & Bobot"}
+            {showConfig ? "Tutup Pengaturan" : "Edit Nilai Penalti"}
           </button>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 max-sm:grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 md:grid-cols-2 max-sm:grid-cols-1 gap-3">
           <div className="p-3 rounded-md bg-destructive/5 border border-destructive/20">
             <p className="text-xs font-semibold text-foreground mb-1">
               Lahn Jali
@@ -175,7 +277,7 @@ export default function UjianTahsinLanjutanForm({
               Salah huruf, harakat, tasydid
             </p>
             <p className="text-xs font-bold text-destructive mt-1">
-              Penalti: -{config.penalti_lahn_jali} poin
+              Penalti: -{config.penalti_lahn_jali} poin / kesalahan
             </p>
           </div>
 
@@ -187,7 +289,7 @@ export default function UjianTahsinLanjutanForm({
               Mad, qalqalah, tajwid
             </p>
             <p className="text-xs font-bold text-orange-600 mt-1">
-              Penalti: -{config.penalti_lahn_khofi} poin
+              Penalti: -{config.penalti_lahn_khofi} poin / kesalahan
             </p>
           </div>
 
@@ -199,16 +301,57 @@ export default function UjianTahsinLanjutanForm({
               Kesalahan berhenti & memulai
             </p>
             <p className="text-xs font-bold text-foreground mt-1">
-              Penalti: -{penaltiWaqaf} poin
+              Penalti: -{penaltiWaqaf} poin / kesalahan
             </p>
           </div>
 
-          <div className="p-3 rounded-md bg-primary/5 border border-primary/20">
-            <p className="text-xs font-semibold text-foreground mb-1">
-              Kelancaran
-            </p>
-            <p className="text-[10px] text-muted-foreground">Skor 60-100</p>
-            <p className="text-xs font-bold text-primary mt-1">Menjadi skor mentah</p>
+          {/* Kartu Default Kelancaran Sistem */}
+          <div className="p-3 rounded-md bg-primary/5 border border-primary/20 flex flex-col justify-between">
+            <div>
+              <div className="flex items-center justify-between mb-1">
+                <p className="text-xs font-semibold text-foreground">
+                  Default Kelancaran
+                </p>
+                <span className="text-[10px] px-1.5 py-0.5 rounded bg-primary/10 text-primary font-bold">
+                  {defaultKelancaran}
+                </span>
+              </div>
+              <p className="text-[10px] text-muted-foreground">
+                Skor awal setiap baris (60-100)
+              </p>
+            </div>
+
+            {isAdmin ? (
+              <div className="mt-2 pt-2 border-t border-primary/20">
+                <div className="flex items-center gap-1.5">
+                  <input
+                    type="number"
+                    min={60}
+                    max={100}
+                    value={adminKelancaranInput}
+                    onChange={(e) => setAdminKelancaranInput(e.target.value)}
+                    placeholder="100"
+                    className="w-16 h-7 px-2 text-xs font-bold text-center rounded border border-input bg-background text-foreground focus:ring-1 focus:ring-primary"
+                    title="Nilai default kelancaran untuk seluruh guru"
+                  />
+                  <button
+                    type="button"
+                    onClick={handleSaveDefaultKelancaran}
+                    disabled={isSavingDefault}
+                    className="flex-1 h-7 px-2 text-[11px] font-medium rounded bg-primary text-primary-foreground hover:bg-primary/90 disabled:opacity-50 transition-colors"
+                  >
+                    {isSavingDefault ? "..." : "Simpan Default"}
+                  </button>
+                </div>
+                <p className="text-[9px] text-muted-foreground mt-1">
+                  *Admin: tersimpan ke database & berlaku ke semua akun guru
+                </p>
+              </div>
+            ) : (
+              <p className="text-[10px] text-primary/80 mt-1 font-medium">
+                Diatur oleh Admin: {defaultKelancaran}
+              </p>
+            )}
           </div>
         </div>
 
@@ -267,7 +410,6 @@ export default function UjianTahsinLanjutanForm({
                 className="w-full px-3 py-2 rounded-md border border-input bg-background text-foreground text-sm focus:outline-none focus:ring-2 focus:ring-ring"
               />
             </div>
-
           </div>
         )}
 
@@ -276,11 +418,11 @@ export default function UjianTahsinLanjutanForm({
             Rumus Nilai Per Surat (Tahsin Lanjutan):
           </p>
           <p className="text-xs text-muted-foreground font-mono bg-background/80 px-2 py-1 rounded">
-            Skor mentah = Kelancaran - (LJ x {config.penalti_lahn_jali}) - (LK x{" "}
+            Nilai per baris = Kelancaran - (LJ x {config.penalti_lahn_jali}) - (LK x{" "}
             {config.penalti_lahn_khofi}) - (Waqaf x {penaltiWaqaf})
           </p>
           <p className="text-xs font-semibold text-primary font-mono bg-background/80 px-2 py-1 rounded">
-            Nilai akhir = 92 x Rata-rata skor mentah / 100
+            Nilai akhir = Kelancaran - ({config.penalti_lahn_jali} x LJ) - ({config.penalti_lahn_khofi} x LK) - ({penaltiWaqaf} x Waqaf & Ibtida)
           </p>
         </div>
         <details className="sm:hidden rounded-md bg-accent/50 border border-border p-3">
@@ -289,7 +431,7 @@ export default function UjianTahsinLanjutanForm({
           </summary>
           <div className="mt-2 space-y-1">
             <p className="text-xs text-muted-foreground font-mono bg-background/80 px-2 py-1 rounded">
-              Skor mentah = Kelancaran - (LJ x {config.penalti_lahn_jali}) - (LK x {" "}
+              Nilai per baris = Kelancaran - (LJ x {config.penalti_lahn_jali}) - (LK x {" "}
               {config.penalti_lahn_khofi}) - (Waqaf x {penaltiWaqaf})
             </p>
             <p className="text-xs font-semibold text-primary font-mono bg-background/80 px-2 py-1 rounded">
@@ -300,158 +442,180 @@ export default function UjianTahsinLanjutanForm({
       </div>
 
       <div className="space-y-4">
-        {entries.map((entry, index) => (
-          <div
-            key={index}
-            className="p-4 max-sm:p-3 rounded-lg border border-border bg-muted/30 space-y-3"
-          >
-            <div className="flex items-center justify-between">
-              <h5 className="text-sm font-semibold text-foreground">
-                Baris #{index + 1}
-              </h5>
+        {entries.map((entry, index) => {
+          const availableOptions = KELANCARAN_OPTIONS.some(
+            (o) => o.value === entry.kelancaran
+          )
+            ? KELANCARAN_OPTIONS
+            : [
+                {
+                  value: entry.kelancaran,
+                  label: `Kustom (${entry.kelancaran})`,
+                },
+                ...KELANCARAN_OPTIONS,
+              ].sort((a, b) => b.value - a.value);
 
-              {entries.length > 1 && (
-                <button
-                  onClick={() => removeEntry(index)}
-                  className="text-destructive hover:text-destructive/80"
-                  title="Hapus baris"
+          return (
+            <div
+              key={index}
+              className="p-4 max-sm:p-3 rounded-lg border border-border bg-muted/30 space-y-3"
+            >
+              <div className="flex items-center justify-between">
+                <h5 className="text-sm font-semibold text-foreground">
+                  Baris #{index + 1}
+                </h5>
+
+                {entries.length > 1 && (
+                  <button
+                    onClick={() => removeEntry(index)}
+                    className="text-destructive hover:text-destructive/80"
+                    title="Hapus baris"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </button>
+                )}
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-medium text-muted-foreground mb-1">
+                    Nama Surat
+                  </label>
+                  <input
+                    type="text"
+                    value={entry.surah}
+                    onChange={(e) => updateEntry(index, "surah", e.target.value)}
+                    placeholder="Contoh: Al-Baqarah"
+                    className="w-full px-3 py-2 rounded-md border border-input bg-background text-foreground text-sm focus:outline-none focus:ring-2 focus:ring-ring"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-medium text-muted-foreground mb-1">
+                    Ayat
+                  </label>
+                  <input
+                    type="text"
+                    value={entry.ayat}
+                    onChange={(e) => updateEntry(index, "ayat", e.target.value)}
+                    placeholder="Contoh: 1-5"
+                    className="w-full px-3 py-2 rounded-md border border-input bg-background text-foreground text-sm focus:outline-none focus:ring-2 focus:ring-ring"
+                  />
+                </div>
+              </div>
+
+              <div className="p-3 max-sm:p-2 rounded-md bg-primary/10 border-2 border-primary/30">
+                <h6 className="text-xs font-semibold text-foreground mb-2">
+                  1. Kelancaran (Prioritas Utama)
+                </h6>
+                <select
+                  value={entry.kelancaran}
+                  onChange={(e) =>
+                    updateEntry(index, "kelancaran", parseInt(e.target.value))
+                  }
+                  className="w-full max-sm:min-h-11 px-3 py-2 rounded-md border border-input bg-background text-foreground text-sm focus:outline-none focus:ring-2 focus:ring-ring"
                 >
-                  <Trash2 className="w-4 h-4" />
-                </button>
-              )}
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-              <div>
-                <label className="block text-xs font-medium text-muted-foreground mb-1">
-                  Nama Surat
-                </label>
-                <input
-                  type="text"
-                  value={entry.surah}
-                  onChange={(e) => updateEntry(index, "surah", e.target.value)}
-                  placeholder="Contoh: Al-Baqarah"
-                  className="w-full px-3 py-2 rounded-md border border-input bg-background text-foreground text-sm focus:outline-none focus:ring-2 focus:ring-ring"
-                />
+                  {availableOptions.map((opt) => (
+                    <option key={opt.value} value={opt.value}>
+                      {opt.label}
+                    </option>
+                  ))}
+                </select>
+                <p className="text-[10px] text-muted-foreground mt-1">
+                  Default {defaultKelancaran} - dapat diubah oleh penguji jika diperlukan
+                </p>
               </div>
 
-              <div>
-                <label className="block text-xs font-medium text-muted-foreground mb-1">
-                  Ayat
-                </label>
-                <input
-                  type="text"
-                  value={entry.ayat}
-                  onChange={(e) => updateEntry(index, "ayat", e.target.value)}
-                  placeholder="Contoh: 1-5"
-                  className="w-full px-3 py-2 rounded-md border border-input bg-background text-foreground text-sm focus:outline-none focus:ring-2 focus:ring-ring"
-                />
+              <div className="p-3 max-sm:p-2 rounded-md bg-destructive/5 border border-destructive/20">
+                <h6 className="text-xs font-semibold text-foreground mb-2">
+                  2. Lahn Jali (-{config.penalti_lahn_jali}/kesalahan)
+                </h6>
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                  {[
+                    { key: "salah_huruf", label: "Salah Huruf" },
+                    { key: "salah_harakat", label: "Salah Harakat" },
+                    { key: "salah_tasydid", label: "Salah Tasydid" },
+                  ].map((f) => (
+                    <div key={f.key} className="min-w-0 last:col-span-2 sm:last:col-span-1">
+                      <span className="mb-1 block min-h-7 text-[11px] leading-tight text-muted-foreground sm:min-h-0">
+                        {f.label}
+                      </span>
+                      <MobileErrorCounter
+                        label={`${f.label} baris ${index + 1}`}
+                        value={(entry as any)[f.key] ?? 0}
+                        max={50}
+                        onChange={(value) =>
+                          updateEntry(
+                            index,
+                            f.key as keyof TahsinLanjutanEntry,
+                            value
+                          )
+                        }
+                      />
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              <div className="p-3 max-sm:p-2 rounded-md bg-warning/5 border border-warning/20">
+                <h6 className="text-xs font-semibold text-foreground mb-2">
+                  3. Lahn Khofi (-{config.penalti_lahn_khofi}/kesalahan)
+                </h6>
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                  {[
+                    { key: "kesalahan_mad", label: "Mad" },
+                    { key: "kesalahan_qalqalah", label: "Qalqalah" },
+                    { key: "kesalahan_tajwid", label: "Tajwid" },
+                  ].map((f) => (
+                    <div key={f.key} className="min-w-0 last:col-span-2 sm:last:col-span-1">
+                      <span className="mb-1 block min-h-7 text-[11px] leading-tight text-muted-foreground sm:min-h-0">
+                        {f.label}
+                      </span>
+                      <MobileErrorCounter
+                        label={`${f.label} baris ${index + 1}`}
+                        value={(entry as any)[f.key] ?? 0}
+                        max={50}
+                        onChange={(value) =>
+                          updateEntry(
+                            index,
+                            f.key as keyof TahsinLanjutanEntry,
+                            value
+                          )
+                        }
+                      />
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              <div className="p-3 rounded-md bg-accent/50 border border-border">
+                <h6 className="text-xs font-semibold text-foreground mb-2">
+                  4. Waqaf & Ibtida (-{penaltiWaqaf}/kesalahan)
+                </h6>
+                <div className="min-w-0">
+                  <span className="mb-1 block text-[11px] text-muted-foreground">
+                    Jumlah Kesalahan
+                  </span>
+                  <MobileErrorCounter
+                    label={`Kesalahan Waqaf dan Ibtida baris ${index + 1}`}
+                    value={entry.waqaf_ibtida}
+                    max={50}
+                    onChange={(value) => updateEntry(index, "waqaf_ibtida", value)}
+                  />
+                </div>
+              </div>
+
+              <div className="p-2 rounded-md bg-muted text-center">
+                <p className="text-xs text-muted-foreground">
+                  Nilai Baris #{index + 1}:
+                </p>
+                <p className="text-xl font-bold text-primary">
+                  {calculateNilaiTahsinLanjutan(entry, config, penaltiWaqaf)}
+                </p>
               </div>
             </div>
-
-            <div className="p-3 max-sm:p-2 rounded-md bg-primary/10 border-2 border-primary/30">
-              <h6 className="text-xs font-semibold text-foreground mb-2">
-                1. Kelancaran (Prioritas Utama)
-              </h6>
-              <select
-                value={entry.kelancaran}
-                onChange={(e) =>
-                  updateEntry(index, "kelancaran", parseInt(e.target.value))
-                }
-                className="w-full max-sm:min-h-11 px-3 py-2 rounded-md border border-input bg-background text-foreground text-sm focus:outline-none focus:ring-2 focus:ring-ring"
-              >
-                {KELANCARAN_OPTIONS.map((opt) => (
-                  <option key={opt.value} value={opt.value}>
-                    {opt.label}
-                  </option>
-                ))}
-              </select>
-              <p className="text-[10px] text-muted-foreground mt-1">
-                Default 90 - dapat diubah oleh penguji
-              </p>
-            </div>
-
-            <div className="p-3 max-sm:p-2 rounded-md bg-destructive/5 border border-destructive/20">
-              <h6 className="text-xs font-semibold text-foreground mb-2">
-                2. Lahn Jali (-{config.penalti_lahn_jali}/kesalahan)
-              </h6>
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-                {[
-                  { key: "salah_huruf", label: "Salah Huruf" },
-                  { key: "salah_harakat", label: "Salah Harakat" },
-                  { key: "salah_tasydid", label: "Salah Tasydid" },
-                ].map((f) => (
-                  <div key={f.key} className="min-w-0 last:col-span-2 sm:last:col-span-1">
-                    <span className="mb-1 block min-h-7 text-[11px] leading-tight text-muted-foreground sm:min-h-0">
-                      {f.label}
-                    </span>
-                    <MobileErrorCounter
-                      label={`${f.label} baris ${index + 1}`}
-                      value={(entry as any)[f.key] ?? 0}
-                      max={50}
-                      onChange={(value) =>
-                        updateEntry(index, f.key as keyof TahsinLanjutanEntry, value)
-                      }
-                    />
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            <div className="p-3 max-sm:p-2 rounded-md bg-warning/5 border border-warning/20">
-              <h6 className="text-xs font-semibold text-foreground mb-2">
-                3. Lahn Khofi (-{config.penalti_lahn_khofi}/kesalahan)
-              </h6>
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-                {[
-                  { key: "kesalahan_mad", label: "Mad" },
-                  { key: "kesalahan_qalqalah", label: "Qalqalah" },
-                  { key: "kesalahan_tajwid", label: "Tajwid" },
-                ].map((f) => (
-                  <div key={f.key} className="min-w-0 last:col-span-2 sm:last:col-span-1">
-                    <span className="mb-1 block min-h-7 text-[11px] leading-tight text-muted-foreground sm:min-h-0">
-                      {f.label}
-                    </span>
-                    <MobileErrorCounter
-                      label={`${f.label} baris ${index + 1}`}
-                      value={(entry as any)[f.key] ?? 0}
-                      max={50}
-                      onChange={(value) =>
-                        updateEntry(index, f.key as keyof TahsinLanjutanEntry, value)
-                      }
-                    />
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            <div className="p-3 rounded-md bg-accent/50 border border-border">
-              <h6 className="text-xs font-semibold text-foreground mb-2">
-                4. Waqaf & Ibtida (-{penaltiWaqaf}/kesalahan)
-              </h6>
-              <div className="min-w-0">
-                <span className="mb-1 block text-[11px] text-muted-foreground">
-                  Jumlah Kesalahan
-                </span>
-                <MobileErrorCounter
-                  label={`Kesalahan Waqaf dan Ibtida baris ${index + 1}`}
-                  value={entry.waqaf_ibtida}
-                  max={50}
-                  onChange={(value) => updateEntry(index, "waqaf_ibtida", value)}
-                />
-              </div>
-            </div>
-
-            <div className="p-2 rounded-md bg-muted text-center">
-              <p className="text-xs text-muted-foreground">
-                Nilai Baris #{index + 1}:
-              </p>
-              <p className="text-xl font-bold text-primary">
-                {calculateNilaiTahsinLanjutan(entry, config, penaltiWaqaf)}
-              </p>
-            </div>
-          </div>
-        ))}
+          );
+        })}
 
         <button
           onClick={addEntry}

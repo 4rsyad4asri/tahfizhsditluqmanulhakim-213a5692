@@ -1,10 +1,6 @@
-import { useEffect, useState } from "react";
-import { ArrowLeft, Settings2, Calendar, Clock, Loader2, Plus, Minus, Save } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { useState } from "react";
+import { ArrowLeft, Settings2, Trash2, Calendar, Clock } from "lucide-react";
 import { MobileErrorCounter } from "@/components/MobileErrorCounter";
-import { useAuthContext } from "@/contexts/AuthContext";
-import { supabase } from "@/integrations/supabase/client";
-import { toast } from "sonner";
 import {
   TahsinDasarEntry,
   TahsinPenaltyConfig,
@@ -22,8 +18,6 @@ const KELANCARAN_OPTIONS = [
   { value: 70, label: "Kurang Lancar (70)" },
   { value: 60, label: "Tidak Lancar (60)" },
 ];
-
-const DEFAULT_KELANCARAN_SETTING_ID = "tahsin-dasar-default-kelancaran";
 
 interface Props {
   onSubmit: (data: {
@@ -79,7 +73,6 @@ export default function UjianTahsinDasarForm({
     setEntries(entries.filter((_, i) => i !== index));
   };
 
-  // Kalkulasi awal murni KKM 70:
   const result = calculateTahsinDasarResult(entries, config);
 
   const handleSubmit = () => {
@@ -92,27 +85,6 @@ export default function UjianTahsinDasarForm({
       waktu,
     });
   };
-
-  if (settingsLoading) {
-    return (
-      <div className="flex min-h-40 flex-col items-center justify-center gap-3 rounded-lg border border-border bg-card p-6 text-center">
-        <Loader2 className="h-6 w-6 animate-spin text-primary" />
-        <p className="text-sm text-muted-foreground">Memuat nilai awal kelancaran…</p>
-      </div>
-    );
-  }
-
-  if (settingsLoadError) {
-    return (
-      <div className="flex min-h-40 flex-col items-center justify-center gap-3 rounded-lg border border-border bg-card p-6 text-center">
-        <p className="text-sm text-foreground">Nilai awal kelancaran belum dapat dimuat.</p>
-        <div className="flex gap-2">
-          <Button type="button" variant="outline" onClick={onCancel}>Kembali</Button>
-          <Button type="button" onClick={() => setSettingsAttempt((attempt) => attempt + 1)}>Coba lagi</Button>
-        </div>
-      </div>
-    );
-  }
 
   return (
     <div className="bg-card rounded-lg border border-border p-5 max-sm:p-3 shadow-card animate-scale-in space-y-4 max-sm:space-y-3">
@@ -155,52 +127,10 @@ export default function UjianTahsinDasarForm({
         </div>
       </div>
 
-      <div className="p-4 max-sm:p-3 rounded-lg border border-border bg-muted/40">
-        <h5 className="text-sm font-semibold text-foreground mb-3">
-          Tingkat Kelas & Jilid Iqra
-        </h5>
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          <div>
-            <label className="block text-xs font-medium text-muted-foreground mb-1">
-              Tingkat kelas siswa
-            </label>
-            <div className="w-full min-h-10 flex items-center px-3 py-2 rounded-md border border-input bg-background text-foreground text-sm">
-              {hasClassGrade ? `Kelas ${classGrade}` : "Kelas belum ditetapkan"}
-            </div>
-          </div>
-          <div>
-            <label htmlFor="tahsin-dasar-iqra-level" className="block text-xs font-medium text-muted-foreground mb-1">
-              Jilid Iqra terakhir
-            </label>
-            <select
-              id="tahsin-dasar-iqra-level"
-              value={iqraLevel}
-              onChange={(event) => handleIqraLevelChange(Number(event.target.value))}
-              className="w-full min-h-10 px-3 py-2 rounded-md border border-input bg-background text-foreground text-sm focus:outline-none focus:ring-2 focus:ring-ring"
-            >
-              {Array.from({ length: 6 }, (_, index) => index + 1).map((level) => (
-                <option key={level} value={level}>Iqra {level}</option>
-              ))}
-            </select>
-          </div>
-          <div className="rounded-md border border-primary/20 bg-primary/5 px-3 py-2">
-            <p className="text-xs font-medium text-muted-foreground">Ambang batas maksimal</p>
-            <p className="mt-1 text-lg font-bold text-primary">
-              {formattedScore(getTahsinDasarCap(scoringClassGrade, iqraLevel))}
-            </p>
-          </div>
-        </div>
-        {!hasClassGrade && (
-          <p className="mt-2 text-xs text-destructive">
-            Kelas siswa belum tersedia. Tetapkan kelas siswa sebelum menyimpan hasil ujian.
-          </p>
-        )}
-      </div>
-
       <div className="p-4 max-sm:p-3 rounded-lg border border-border bg-muted/40 space-y-3">
         <div className="flex items-center justify-between">
           <h5 className="text-sm font-semibold text-foreground flex items-center gap-1.5">
-            Rumus Nilai & Penalti
+            Rumus & Bobot Penilaian
           </h5>
           <button
             onClick={() => setShowConfig(!showConfig)}
@@ -211,7 +141,7 @@ export default function UjianTahsinDasarForm({
           </button>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <div className="grid grid-cols-1 md:grid-cols-3 max-sm:grid-cols-2 gap-3">
           <div className="p-3 rounded-md bg-destructive/5 border border-destructive/20">
             <p className="text-xs font-semibold text-foreground mb-1">
               Lahn Jali
@@ -241,12 +171,14 @@ export default function UjianTahsinDasarForm({
               Kelancaran
             </p>
             <p className="text-[10px] text-muted-foreground">Skor 60-100</p>
-            <p className="text-xs font-bold text-primary mt-1">Menjadi skor mentah EBTA</p>
+            <p className="text-xs font-bold text-primary mt-1">
+              Bobot: {config.bobot_kelancaran}% dari nilai akhir
+            </p>
           </div>
         </div>
 
         {showConfig && (
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3 rounded-md bg-background border border-border">
+          <div className="grid grid-cols-3 max-sm:grid-cols-1 gap-3 p-3 rounded-md bg-background border border-border">
             <div>
               <label className="block text-xs font-medium text-muted-foreground mb-1">
                 Penalti Lahn Jali
@@ -285,44 +217,24 @@ export default function UjianTahsinDasarForm({
               />
             </div>
 
-            {isAdmin && (
-              <div className="sm:col-span-2 rounded-md border border-primary/20 bg-primary/5 p-3">
-                <label htmlFor="tahsin-dasar-default-kelancaran" className="mb-1 block text-xs font-semibold text-foreground">
-                  Default Kelancaran untuk form baru
-                </label>
-                <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-                  <input
-                    type="number"
-                    id="tahsin-dasar-default-kelancaran"
-                    min={MIN_TAHSIN_DASAR_KELANCARAN}
-                    max={MAX_TAHSIN_DASAR_KELANCARAN}
-                    step={1}
-                    value={pendingDefaultKelancaran}
-                    onChange={(event) => setPendingDefaultKelancaran(Number(event.target.value))}
-                    className="min-h-10 flex-1 rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-ring"
-                  />
-                  <Button
-                    type="button"
-                    size="sm"
-                    onClick={() => void saveDefaultKelancaran()}
-                    disabled={
-                      savingDefaultKelancaran ||
-                      !Number.isInteger(pendingDefaultKelancaran) ||
-                      pendingDefaultKelancaran < MIN_TAHSIN_DASAR_KELANCARAN ||
-                      pendingDefaultKelancaran > MAX_TAHSIN_DASAR_KELANCARAN ||
-                      pendingDefaultKelancaran === defaultKelancaran
-                    }
-                  >
-                    {savingDefaultKelancaran ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
-                    Simpan default
-                  </Button>
-                </div>
-                <p className="mt-2 text-[11px] text-muted-foreground">
-                  Masukkan nilai bulat {MIN_TAHSIN_DASAR_KELANCARAN}–{MAX_TAHSIN_DASAR_KELANCARAN}. Berlaku untuk form baru; nilai tiap butir tetap dapat disesuaikan.
-                </p>
-              </div>
-            )}
-
+            <div>
+              <label className="block text-xs font-medium text-muted-foreground mb-1">
+                Bobot Kelancaran (%)
+              </label>
+              <input
+                type="number"
+                min={0}
+                max={100}
+                value={config.bobot_kelancaran}
+                onChange={(e) =>
+                  setConfig({
+                    ...config,
+                    bobot_kelancaran: parseInt(e.target.value) || 0,
+                  })
+                }
+                className="w-full px-3 py-2 rounded-md border border-input bg-background text-foreground text-sm focus:outline-none focus:ring-2 focus:ring-ring"
+              />
+            </div>
           </div>
         )}
 
@@ -331,11 +243,12 @@ export default function UjianTahsinDasarForm({
             Rumus Nilai Per EBTA (Tahsin Dasar):
           </p>
           <p className="text-xs text-muted-foreground font-mono bg-background/80 px-2 py-1 rounded">
-            Skor mentah = Kelancaran - (Lahn Jali x {config.penalti_lahn_jali}) -
+            Koreksi = Kelancaran - (Lahn Jali x {config.penalti_lahn_jali}) -
             (Lahn Khofi x {config.penalti_lahn_khofi})
           </p>
           <p className="text-xs font-semibold text-primary font-mono bg-background/80 px-2 py-1 rounded">
-            Nilai akhir = Ambang batas x Rata-rata skor mentah / 100
+            Nilai akhir = Kelancaran - ({config.penalti_lahn_jali} x Lahn Jali)
+            - ({config.penalti_lahn_khofi} x Lahn Khofi)
           </p>
         </div>
         <details className="sm:hidden rounded-md bg-accent/50 border border-border p-3">
@@ -344,34 +257,18 @@ export default function UjianTahsinDasarForm({
           </summary>
           <div className="mt-2 space-y-1">
             <p className="text-xs text-muted-foreground font-mono bg-background/80 px-2 py-1 rounded">
-              Skor mentah = Kelancaran - (Lahn Jali x {config.penalti_lahn_jali}) -
+              Koreksi = Kelancaran - (Lahn Jali x {config.penalti_lahn_jali}) -
               (Lahn Khofi x {config.penalti_lahn_khofi})
             </p>
             <p className="text-xs font-semibold text-primary font-mono bg-background/80 px-2 py-1 rounded">
-              Nilai akhir = Ambang batas x Rata-rata skor mentah / 100
+              Nilai akhir = Kelancaran - ({config.penalti_lahn_jali} x Lahn Jali)
+              - ({config.penalti_lahn_khofi} x Lahn Khofi)
             </p>
           </div>
         </details>
       </div>
 
       <div className="space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <p className="text-sm font-semibold text-foreground">Butir EBTA yang diuji</p>
-          {iqraLevel > 1 && (
-            <Button type="button" variant="outline" size="sm" onClick={toggleCurrentIqraEbta}>
-              {entries.some((entry) => entry.nama_ebta === `EBTA ${iqraLevel}`) ? (
-                <><Minus className="mr-1 h-4 w-4" /> Hapus EBTA {iqraLevel}</>
-              ) : (
-                <><Plus className="mr-1 h-4 w-4" /> Tambah EBTA {iqraLevel}</>
-              )}
-            </Button>
-          )}
-        </div>
-        <p className="text-xs text-muted-foreground">
-          {iqraLevel === 1
-            ? "Iqra 1 menggunakan EBTA 1."
-            : `EBTA 1–${iqraLevel - 1} tampil sebagai soal dasar; EBTA ${iqraLevel} dapat ditambahkan untuk jilid yang sedang dipelajari.`}
-        </p>
         {entries.map((entry, index) => (
           <div
             key={index}
@@ -382,6 +279,15 @@ export default function UjianTahsinDasarForm({
                 {entry.nama_ebta}
               </h5>
 
+              {entries.length > 1 && (
+                <button
+                  onClick={() => removeEntry(index)}
+                  className="text-destructive hover:text-destructive/80"
+                  title="Hapus"
+                >
+                  <Trash2 className="w-4 h-4" />
+                </button>
+              )}
             </div>
 
             <div className="p-3 max-sm:p-2 rounded-md bg-primary/10 border-2 border-primary/30">
@@ -395,9 +301,6 @@ export default function UjianTahsinDasarForm({
                 }
                 className="w-full max-sm:min-h-11 px-3 py-2 rounded-md border border-input bg-background text-foreground text-sm focus:outline-none focus:ring-2 focus:ring-ring"
               >
-                {!KELANCARAN_OPTIONS.some((option) => option.value === entry.kelancaran) && (
-                  <option value={entry.kelancaran}>Default Admin ({entry.kelancaran})</option>
-                )}
                 {KELANCARAN_OPTIONS.map((opt) => (
                   <option key={opt.value} value={opt.value}>
                     {opt.label}
@@ -405,7 +308,7 @@ export default function UjianTahsinDasarForm({
                 ))}
               </select>
               <p className="text-[10px] text-muted-foreground mt-1">
-                Nilai awal {formDefaultKelancaran} - dapat diubah oleh penguji
+                Default 90 - dapat diubah oleh penguji
               </p>
             </div>
 
@@ -515,17 +418,6 @@ export default function UjianTahsinDasarForm({
             <p className="text-xs text-muted-foreground">Grade {result.grade}</p>
           </div>
         </div>
-        <div className="mt-3 grid grid-cols-2 gap-x-4 gap-y-1 border-t border-current/10 pt-3 text-xs">
-          <span className="text-muted-foreground">Rata-rata skor mentah</span>
-          <span className="text-right font-semibold">{formattedScore(result.rataRataSkorMentah)}</span>
-          <span className="text-muted-foreground">Ambang batas (Iqra {iqraLevel})</span>
-          <span className="text-right font-semibold">{formattedScore(result.ambangBatas)}</span>
-          <span className="text-muted-foreground">KKM lulus</span>
-          <span className="text-right font-semibold">50</span>
-        </div>
-        <p className="mt-2 text-[11px] text-muted-foreground">
-          {formattedScore(result.ambangBatas)} × {formattedScore(result.rataRataSkorMentah)} ÷ 100 = {result.nilaiAkhir}
-        </p>
       </div>
 
       <div className="flex gap-2 justify-end">
@@ -537,7 +429,7 @@ export default function UjianTahsinDasarForm({
         </button>
         <button
           onClick={handleSubmit}
-          disabled={isPending || !hasClassGrade}
+          disabled={isPending}
           className="px-4 py-2 rounded-md text-sm font-medium gradient-islamic text-primary-foreground hover:opacity-90 transition-opacity disabled:opacity-50"
         >
           {isPending ? "Menyimpan..." : "Simpan Hasil Ujian Tahsin Dasar"}

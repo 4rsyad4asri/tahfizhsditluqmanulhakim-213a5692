@@ -38,7 +38,7 @@ describe("Tahsin Dasar new scoring rules", () => {
     expect(getTahsinDasarEbtaNames(3)).toEqual(["EBTA 1", "EBTA 2"]);
     expect(getTahsinDasarEbtaNames(3, true)).toEqual(["EBTA 1", "EBTA 2", "EBTA 3"]);
     expect(getTahsinDasarEbtaNames(6)).toEqual(EBTA_ITEMS.slice(0, 5));
-    expect(getTahsinDasarEbtaNames(6, true)).toEqual(EBTA_ITEMS);
+    expect(getTahsinDasarEbtaNames(7, true)).toEqual(EBTA_ITEMS);
   });
 
   it("defaults new Tahsin Dasar items to 100 and accepts Admin defaults from 60 through 100", () => {

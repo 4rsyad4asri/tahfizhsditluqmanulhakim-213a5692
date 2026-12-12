@@ -696,57 +696,69 @@ const StudentDetail = () => {
                   </button>
                 </div>
 
-{showUjianForm && ujianMode === "Tahsin Dasar" && (
-  <UjianTahsinDasarForm
-    onCancel={() => { setShowUjianForm(false); setUjianMode(null); }}
-    onSubmit={(formData) => {
-      if (!studentId) return;
-      simpanUjian.mutate({
-        student_id: studentId,
-        mode: "Tahsin Dasar",
-        nilai_aspek: {
-          rumus: "baru",
-          entries: formData.entries,
-          config: formData.config,
-          predikat: formData.predikat,
-          catatan_guru: formData.catatan_guru,
-        },
-        total_nilai: formData.nilaiAkhir,
-        status: formData.status,
-        tanggal: formData.tanggal,
-        waktu: formData.waktu,
-      });
-    }}
-    isPending={simpanUjian.isPending}
-  />
-)}
+                {showUjianForm && ujianMode === "Tahsin Dasar" && (
+                  <UjianTahsinDasarForm
+                    onCancel={() => { setShowUjianForm(false); setUjianMode(null); }}
+                    onSubmit={(formData) => {
+                      if (!studentId) return;
+                      addTahsinUjian.mutate({
+                        student_id: studentId,
+                        mode: "Tahsin Dasar",
+                        nilai_aspek: {
+                          rumus: "baru",
+                          entries: formData.entries,
+                          config: formData.config,
+                          predikat: formData.predikat,
+                          catatanGuru: formData.catatan_guru,
+                          catatanMode: formData.catatan_guru?.trim() ? "manual" : "auto",
+                        },
+                        assessed_by: user?.id,
+                        tanggal: formData.tanggal,
+                        waktu: formData.waktu,
+                        nilaiAkhir: formData.nilaiAkhir,
+                        status: formData.status,
+                        grade: formData.grade,
+                      }, {
+                        onSuccess: () => { toast.success("Hasil Ujian Tahsin Dasar berhasil disimpan!"); setShowUjianForm(false); setUjianMode(null); },
+                        onError: (err) => toast.error(getSafeErrorMessage(err)),
+                      });
+                    }}
+                    isPending={addTahsinUjian.isPending}
+                  />
+                )}
 
-{showUjianForm && ujianMode === "Tahsin Lanjutan" && (
-  <UjianTahsinLanjutanForm
-    onCancel={() => { setShowUjianForm(false); setUjianMode(null); }}
-    onSubmit={(formData) => {
-      if (!studentId) return;
-      simpanUjian.mutate({
-        student_id: studentId,
-        mode: "Tahsin Lanjutan",
-        nilai_aspek: {
-          rumus: "baru",
-          entries: formData.entries,
-          config: formData.config,
-          penaltiWaqaf: formData.penaltiWaqaf,
-          waqafTest: formData.waqafTest,
-          predikat: formData.predikat,
-          catatan_guru: formData.catatan_guru,
-        },
-        total_nilai: formData.nilaiAkhir,
-        status: formData.status,
-        tanggal: formData.tanggal,
-        waktu: formData.waktu,
-      });
-    }}
-    isPending={simpanUjian.isPending}
-  />
-)}
+                {showUjianForm && ujianMode === "Tahsin Lanjutan" && (
+                  <UjianTahsinLanjutanForm
+                    onCancel={() => { setShowUjianForm(false); setUjianMode(null); }}
+                    onSubmit={(formData) => {
+                      if (!studentId) return;
+                      addTahsinUjian.mutate({
+                        student_id: studentId,
+                        mode: "Tahsin Lanjutan",
+                        nilai_aspek: {
+                          rumus: "baru",
+                          entries: formData.entries,
+                          config: formData.config,
+                          penaltiWaqaf: formData.penaltiWaqaf,
+                          waqafTest: formData.waqafTest,
+                          predikat: formData.predikat,
+                          catatanGuru: formData.catatan_guru,
+                          catatanMode: formData.catatan_guru?.trim() ? "manual" : "auto",
+                        },
+                        assessed_by: user?.id,
+                        tanggal: formData.tanggal,
+                        waktu: formData.waktu,
+                        nilaiAkhir: formData.nilaiAkhir,
+                        status: formData.status,
+                        grade: formData.grade,
+                      }, {
+                        onSuccess: () => { toast.success("Hasil Ujian Tahsin Lanjutan berhasil disimpan!"); setShowUjianForm(false); setUjianMode(null); },
+                        onError: (err) => toast.error(getSafeErrorMessage(err)),
+                      });
+                    }}
+                    isPending={addTahsinUjian.isPending}
+                  />
+                )}
 
                 {showUjianForm && ujianMode === "Tahfizh" && (
                   <UjianTahfizhForm

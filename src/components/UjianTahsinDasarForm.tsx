@@ -1,10 +1,15 @@
-import { useState } from "react";
-import { ArrowLeft, Settings2, Trash2, Calendar, Clock } from "lucide-react";
+import { useEffect, useState } from "react";
+import { ArrowLeft, Settings2, Trash2, Calendar, Clock, Save } from "lucide-react";
 import { MobileErrorCounter } from "@/components/MobileErrorCounter";
+import { useAuthContext } from "@/contexts/AuthContext";
+import { supabase } from "@/integrations/supabase/client";
+import { toast } from "sonner";
 import {
   TahsinDasarEntry,
   TahsinPenaltyConfig,
   DEFAULT_TAHSIN_DASAR_CONFIG,
+  DEFAULT_TAHSIN_DASAR_KELANCARAN,
+  normalizeTahsinDasarDefaultKelancaran,
   EBTA_ITEMS,
   createEmptyTahsinDasarEntry,
   calculateNilaiTahsinDasar,
@@ -40,8 +45,18 @@ export default function UjianTahsinDasarForm({
   onCancel,
   isPending,
 }: Props) {
+  const { isAdmin } = useAuthContext();
+
+  const [defaultKelancaran, setDefaultKelancaran] = useState<number>(
+    DEFAULT_TAHSIN_DASAR_KELANCARAN
+  );
+  const [adminKelancaranInput, setAdminKelancaranInput] = useState<string>(
+    String(DEFAULT_TAHSIN_DASAR_KELANCARAN)
+  );
+  const [isSavingDefault, setIsSavingDefault] = useState(false);
+
   const [entries, setEntries] = useState<TahsinDasarEntry[]>(
-    EBTA_ITEMS.map((name) => createEmptyTahsinDasarEntry(name))
+    EBTA_ITEMS.map((name) => createEmptyTahsinDasarEntry(name, DEFAULT_TAHSIN_DASAR_KELANCARAN))
   );
 
   const [config, setConfig] = useState<TahsinPenaltyConfig>({
@@ -54,6 +69,84 @@ export default function UjianTahsinDasarForm({
   const now = new Date();
   const [tanggal, setTanggal] = useState(now.toISOString().split("T")[0]);
   const [waktu, setWaktu] = useState(now.toTimeString().slice(0, 5));
+
+  // Ambil pengaturan default kelancaran sistem dari database
+  useEffect(() => {
+    let isMounted = true;
+    async function loadDefaultKelancaran() {
+      try {
+        const { data, error } = await supabase
+          .from("app_settings")
+          .select("value")
+          .eq("id", "tahsin-dasar-default-kelancaran")
+          .maybeSingle();
+
+        if (error) {
+          console.error("Gagal membaca default kelancaran:", error);
+          return;
+        }
+
+        if (data?.value) {
+          const rawVal =
+            (data.value as any)?.default_kelancaran ?? data.value;
+          const normalized = normalizeTahsinDasarDefaultKelancaran(rawVal);
+
+          if (isMounted) {
+            setDefaultKelancaran(normalized);
+            setAdminKelancaranInput(String(normalized));
+
+            // Terapkan nilai default sistem ke butir EBTA di form
+            setEntries((prev) =>
+              prev.map((item) => ({
+                ...item,
+                kelancaran: normalized,
+              }))
+            );
+          }
+        }
+      } catch (err) {
+        console.error("Error loading default kelancaran:", err);
+      }
+    }
+
+    loadDefaultKelancaran();
+    return () => {
+      isMounted = false;
+    };
+  }, []);
+
+  // Simpan nilai default kelancaran sistem (Khusus Admin)
+  const handleSaveDefaultKelancaran = async () => {
+    const parsed = parseInt(adminKelancaranInput, 10);
+    if (isNaN(parsed) || parsed < 60 || parsed > 100) {
+      toast.error("Nilai kelancaran harus berupa angka antara 60 sampai 100");
+      return;
+    }
+
+    setIsSavingDefault(true);
+    try {
+      const { error } = await supabase.from("app_settings").upsert({
+        id: "tahsin-dasar-default-kelancaran",
+        value: { default_kelancaran: parsed },
+        updated_at: new Date().toISOString(),
+      });
+
+      if (error) throw error;
+
+      setDefaultKelancaran(parsed);
+      setEntries((prev) =>
+        prev.map((item) => ({
+          ...item,
+          kelancaran: parsed,
+        }))
+      );
+      toast.success(`Default kelancaran ${parsed} berhasil disimpan ke sistem`);
+    } catch (err: any) {
+      toast.error("Gagal menyimpan default kelancaran: " + (err.message || "Error"));
+    } finally {
+      setIsSavingDefault(false);
+    }
+  };
 
   const updateEntry = (
     index: number,
@@ -130,18 +223,18 @@ export default function UjianTahsinDasarForm({
       <div className="p-4 max-sm:p-3 rounded-lg border border-border bg-muted/40 space-y-3">
         <div className="flex items-center justify-between">
           <h5 className="text-sm font-semibold text-foreground flex items-center gap-1.5">
-            Rumus & Bobot Penilaian
+            Rumus & Penalti Penilaian
           </h5>
           <button
             onClick={() => setShowConfig(!showConfig)}
             className="flex items-center gap-1 text-xs text-primary hover:underline"
           >
             <Settings2 className="w-3.5 h-3.5" />
-            {showConfig ? "Tutup Pengaturan" : "Edit Penalti & Bobot"}
+            {showConfig ? "Tutup Pengaturan" : "Edit Nilai Penalti"}
           </button>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 max-sm:grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 md:grid-cols-3 max-sm:grid-cols-1 gap-3">
           <div className="p-3 rounded-md bg-destructive/5 border border-destructive/20">
             <p className="text-xs font-semibold text-foreground mb-1">
               Lahn Jali
@@ -166,19 +259,59 @@ export default function UjianTahsinDasarForm({
             </p>
           </div>
 
-          <div className="p-3 rounded-md bg-primary/5 border border-primary/20">
-            <p className="text-xs font-semibold text-foreground mb-1">
-              Kelancaran
-            </p>
-            <p className="text-[10px] text-muted-foreground">Skor 60-100</p>
-            <p className="text-xs font-bold text-primary mt-1">
-              Bobot: {config.bobot_kelancaran}% dari nilai akhir
-            </p>
+          {/* Kartu Default Kelancaran Sistem */}
+          <div className="p-3 rounded-md bg-primary/5 border border-primary/20 flex flex-col justify-between">
+            <div>
+              <div className="flex items-center justify-between mb-1">
+                <p className="text-xs font-semibold text-foreground">
+                  Default Kelancaran
+                </p>
+                <span className="text-[10px] px-1.5 py-0.5 rounded bg-primary/10 text-primary font-bold">
+                  {defaultKelancaran}
+                </span>
+              </div>
+              <p className="text-[10px] text-muted-foreground">
+                Skor awal setiap butir EBTA (60-100)
+              </p>
+            </div>
+
+            {isAdmin ? (
+              <div className="mt-2 pt-2 border-t border-primary/20">
+                <div className="flex items-center gap-1.5">
+                  <input
+                    type="number"
+                    min={60}
+                    max={100}
+                    value={adminKelancaranInput}
+                    onChange={(e) => setAdminKelancaranInput(e.target.value)}
+                    placeholder="100"
+                    className="w-16 h-7 px-2 text-xs font-bold text-center rounded border border-input bg-background text-foreground focus:ring-1 focus:ring-primary"
+                    title="Nilai default kelancaran untuk seluruh guru"
+                  />
+                  <button
+                    type="button"
+                    onClick={handleSaveDefaultKelancaran}
+                    disabled={isSavingDefault}
+                    className="flex-1 h-7 px-2 text-[11px] font-medium rounded bg-primary text-primary-foreground hover:bg-primary/90 disabled:opacity-50 transition-colors flex items-center justify-center gap-1"
+                  >
+                    <Save className="w-3 h-3" />
+                    {isSavingDefault ? "Menyimpan..." : "Simpan Default"}
+                  </button>
+                </div>
+                <p className="text-[9px] text-muted-foreground mt-1">
+                  *Khusus Admin: Tersimpan untuk semua akun guru
+                </p>
+              </div>
+            ) : (
+              <p className="text-[10px] font-medium text-primary mt-2">
+                Otomatis terisi {defaultKelancaran} per butir
+              </p>
+            )}
           </div>
         </div>
 
         {showConfig && (
-          <div className="grid grid-cols-3 max-sm:grid-cols-1 gap-3 p-3 rounded-md bg-background border border-border">
+          <div className="grid grid-cols-2 max-sm:grid-cols-1 gap-3 p-3 rounded-md bg-background border border-border">
             <div>
               <label className="block text-xs font-medium text-muted-foreground mb-1">
                 Penalti Lahn Jali
@@ -216,35 +349,12 @@ export default function UjianTahsinDasarForm({
                 className="w-full px-3 py-2 rounded-md border border-input bg-background text-foreground text-sm focus:outline-none focus:ring-2 focus:ring-ring"
               />
             </div>
-
-            <div>
-              <label className="block text-xs font-medium text-muted-foreground mb-1">
-                Bobot Kelancaran (%)
-              </label>
-              <input
-                type="number"
-                min={0}
-                max={100}
-                value={config.bobot_kelancaran}
-                onChange={(e) =>
-                  setConfig({
-                    ...config,
-                    bobot_kelancaran: parseInt(e.target.value) || 0,
-                  })
-                }
-                className="w-full px-3 py-2 rounded-md border border-input bg-background text-foreground text-sm focus:outline-none focus:ring-2 focus:ring-ring"
-              />
-            </div>
           </div>
         )}
 
         <div className="hidden sm:block p-3 rounded-md bg-accent/50 border border-border space-y-1">
           <p className="text-xs font-semibold text-foreground">
             Rumus Nilai Per EBTA (Tahsin Dasar):
-          </p>
-          <p className="text-xs text-muted-foreground font-mono bg-background/80 px-2 py-1 rounded">
-            Koreksi = Kelancaran - (Lahn Jali x {config.penalti_lahn_jali}) -
-            (Lahn Khofi x {config.penalti_lahn_khofi})
           </p>
           <p className="text-xs font-semibold text-primary font-mono bg-background/80 px-2 py-1 rounded">
             Nilai akhir = Kelancaran - ({config.penalti_lahn_jali} x Lahn Jali)
@@ -256,10 +366,6 @@ export default function UjianTahsinDasarForm({
             Lihat rumus nilai per EBTA
           </summary>
           <div className="mt-2 space-y-1">
-            <p className="text-xs text-muted-foreground font-mono bg-background/80 px-2 py-1 rounded">
-              Koreksi = Kelancaran - (Lahn Jali x {config.penalti_lahn_jali}) -
-              (Lahn Khofi x {config.penalti_lahn_khofi})
-            </p>
             <p className="text-xs font-semibold text-primary font-mono bg-background/80 px-2 py-1 rounded">
               Nilai akhir = Kelancaran - ({config.penalti_lahn_jali} x Lahn Jali)
               - ({config.penalti_lahn_khofi} x Lahn Khofi)
@@ -308,7 +414,7 @@ export default function UjianTahsinDasarForm({
                 ))}
               </select>
               <p className="text-[10px] text-muted-foreground mt-1">
-                Default 90 - dapat diubah oleh penguji
+                Default sistem: {defaultKelancaran} (dapat disesuaikan jika siswa tidak lancar)
               </p>
             </div>
 

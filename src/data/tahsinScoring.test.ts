@@ -26,7 +26,7 @@ describe("Tahsin Dasar new scoring rules", () => {
       "EBTA 3",
       "EBTA 4",
       "EBTA 5",
-      "IQRA'6 - Uji Halaman Terpilih",
+      "IQRA 6 - Uji Halaman Terpilih",
       "EBTA 6",
     ]);
   });

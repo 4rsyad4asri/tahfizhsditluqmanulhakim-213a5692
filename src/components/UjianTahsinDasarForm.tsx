@@ -9,15 +9,10 @@ import {
   TahsinDasarEntry,
   TahsinPenaltyConfig,
   DEFAULT_TAHSIN_DASAR_CONFIG,
-  DEFAULT_TAHSIN_DASAR_KELANCARAN,
-  MIN_TAHSIN_DASAR_KELANCARAN,
-  MAX_TAHSIN_DASAR_KELANCARAN,
+  EBTA_ITEMS,
   createEmptyTahsinDasarEntry,
   calculateNilaiTahsinDasar,
-  calculateTahsinDasarCappedResult,
-  getTahsinDasarEbtaNames,
-  getTahsinDasarCap,
-  normalizeTahsinDasarDefaultKelancaran,
+  calculateTahsinDasarResult,
 } from "@/data/tahsinScoring";
 
 const KELANCARAN_OPTIONS = [
@@ -31,14 +26,9 @@ const KELANCARAN_OPTIONS = [
 const DEFAULT_KELANCARAN_SETTING_ID = "tahsin-dasar-default-kelancaran";
 
 interface Props {
-  classGrade: number | null;
   onSubmit: (data: {
     entries: TahsinDasarEntry[];
     config: TahsinPenaltyConfig;
-    kelas: number;
-    iqraLevel: number;
-    rataRataSkorMentah: number;
-    ambangBatas: number;
     catatan_guru: string;
     nilaiAkhir: number;
     status: "Lulus" | "Tidak Lulus";
@@ -52,14 +42,12 @@ interface Props {
 }
 
 export default function UjianTahsinDasarForm({
-  classGrade,
   onSubmit,
   onCancel,
   isPending,
 }: Props) {
-  const { isAdmin, user } = useAuthContext();
   const [entries, setEntries] = useState<TahsinDasarEntry[]>(
-    getTahsinDasarEbtaNames(1).map((name) => createEmptyTahsinDasarEntry(name))
+    EBTA_ITEMS.map((name) => createEmptyTahsinDasarEntry(name))
   );
 
   const [config, setConfig] = useState<TahsinPenaltyConfig>({
@@ -68,47 +56,6 @@ export default function UjianTahsinDasarForm({
 
   const [showConfig, setShowConfig] = useState(false);
   const [catatanGuru, setCatatanGuru] = useState("");
-  const [iqraLevel, setIqraLevel] = useState(1);
-  const [defaultKelancaran, setDefaultKelancaran] = useState(DEFAULT_TAHSIN_DASAR_KELANCARAN);
-  const [formDefaultKelancaran, setFormDefaultKelancaran] = useState(DEFAULT_TAHSIN_DASAR_KELANCARAN);
-  const [pendingDefaultKelancaran, setPendingDefaultKelancaran] = useState(DEFAULT_TAHSIN_DASAR_KELANCARAN);
-  const [settingsLoading, setSettingsLoading] = useState(true);
-  const [settingsLoadError, setSettingsLoadError] = useState(false);
-  const [settingsAttempt, setSettingsAttempt] = useState(0);
-  const [savingDefaultKelancaran, setSavingDefaultKelancaran] = useState(false);
-
-  useEffect(() => {
-    let active = true;
-
-    const loadDefaultKelancaran = async () => {
-      setSettingsLoading(true);
-      setSettingsLoadError(false);
-      const { data, error } = await supabase
-        .from("app_settings")
-        .select("value")
-        .eq("id", DEFAULT_KELANCARAN_SETTING_ID)
-        .maybeSingle();
-
-      if (!active) return;
-      if (error) {
-        setSettingsLoadError(true);
-        setSettingsLoading(false);
-        return;
-      }
-
-      const savedDefault = normalizeTahsinDasarDefaultKelancaran(data?.value);
-      setDefaultKelancaran(savedDefault);
-      setFormDefaultKelancaran(savedDefault);
-      setPendingDefaultKelancaran(savedDefault);
-      setEntries((current) => current.map((entry) => ({ ...entry, kelancaran: savedDefault })));
-      setSettingsLoading(false);
-    };
-
-    void loadDefaultKelancaran();
-    return () => {
-      active = false;
-    };
-  }, [settingsAttempt]);
 
   const now = new Date();
   const [tanggal, setTanggal] = useState(now.toISOString().split("T")[0]);
@@ -127,78 +74,20 @@ export default function UjianTahsinDasarForm({
     setEntries(updated);
   };
 
-  const handleIqraLevelChange = (level: number) => {
-    setIqraLevel(level);
-    setEntries((current) => {
-      const existingEntries = new Map(current.map((entry) => [entry.nama_ebta, entry]));
-      return getTahsinDasarEbtaNames(level).map(
-        (name) => existingEntries.get(name) ?? createEmptyTahsinDasarEntry(name, formDefaultKelancaran)
-      );
-    });
+  const removeEntry = (index: number) => {
+    if (entries.length <= 1) return;
+    setEntries(entries.filter((_, i) => i !== index));
   };
 
-  const toggleCurrentIqraEbta = () => {
-    if (iqraLevel <= 1) return;
-    const latestEbtaName = `EBTA ${iqraLevel}`;
-    setEntries((current) => {
-      const includeLatest = !current.some((entry) => entry.nama_ebta === latestEbtaName);
-      const existingEntries = new Map(current.map((entry) => [entry.nama_ebta, entry]));
-      return getTahsinDasarEbtaNames(iqraLevel, includeLatest).map(
-        (name) => existingEntries.get(name) ?? createEmptyTahsinDasarEntry(name, formDefaultKelancaran)
-      );
-    });
-  };
-
-  const saveDefaultKelancaran = async () => {
-    if (
-      !isAdmin ||
-      !user?.id ||
-      !Number.isInteger(pendingDefaultKelancaran) ||
-      pendingDefaultKelancaran < MIN_TAHSIN_DASAR_KELANCARAN ||
-      pendingDefaultKelancaran > MAX_TAHSIN_DASAR_KELANCARAN
-    ) return;
-    setSavingDefaultKelancaran(true);
-    const { error } = await supabase.from("app_settings").upsert({
-      id: DEFAULT_KELANCARAN_SETTING_ID,
-      value: pendingDefaultKelancaran,
-      updated_by: user.id,
-    });
-    setSavingDefaultKelancaran(false);
-
-    if (error) {
-      toast.error("Default kelancaran belum berhasil disimpan.");
-      return;
-    }
-
-    setDefaultKelancaran(pendingDefaultKelancaran);
-    toast.success("Default kelancaran untuk form baru berhasil disimpan.");
-  };
-
-  const hasClassGrade = typeof classGrade === "number" && Number.isInteger(classGrade) && classGrade >= 1 && classGrade <= 6;
-  const scoringClassGrade = hasClassGrade ? classGrade : 1;
-  const result = calculateTahsinDasarCappedResult(
-    entries,
-    config,
-    scoringClassGrade,
-    iqraLevel
-  );
-  const formattedScore = (value: number) =>
-    new Intl.NumberFormat("id-ID", { maximumFractionDigits: 1 }).format(value);
+  // Kalkulasi awal murni KKM 70:
+  const result = calculateTahsinDasarResult(entries, config);
 
   const handleSubmit = () => {
-    if (!hasClassGrade) return;
     onSubmit({
       entries,
       config,
-      kelas: scoringClassGrade,
-      iqraLevel,
-      rataRataSkorMentah: result.rataRataSkorMentah,
-      ambangBatas: result.ambangBatas,
       catatan_guru: catatanGuru,
-      nilaiAkhir: result.nilaiAkhir,
-      status: result.status,
-      grade: result.grade,
-      predikat: result.predikat,
+      ...result,
       tanggal,
       waktu,
     });

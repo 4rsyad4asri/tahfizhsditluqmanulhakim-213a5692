@@ -697,11 +697,12 @@ export default function UjianTahsinLanjutanForm({
         </button>
       </div>
 
+      {/* Uji Teori Tanda Waqaf (6 Simbol) */}
       <div className="p-4 rounded-lg border-2 border-violet-500/30 bg-violet-500/5 space-y-3">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
             <h5 className="text-sm font-semibold text-foreground">
-              Uji Teori Tanda Waqaf (5 Simbol)
+              Uji Teori Tanda Waqaf (6 Simbol)
             </h5>
             <TooltipProvider>
               <Tooltip>
@@ -710,13 +711,76 @@ export default function UjianTahsinLanjutanForm({
                 </TooltipTrigger>
                 <TooltipContent className="max-w-xs">
                   <p className="text-xs">
-                    Siswa harus menjawab benar minimal 3 dari 5 simbol waqaf
+                    Siswa harus menjawab benar minimal 3 dari 6 simbol waqaf
                     untuk dapat dinyatakan LULUS.
                   </p>
                 </TooltipContent>
               </Tooltip>
             </TooltipProvider>
           </div>
+          {(() => {
+            const waqafCount = Object.values(waqafTest).filter(Boolean).length;
+            const waqafPassed = waqafCount >= 3;
+            return (
+              <span
+                className={`text-xs font-semibold px-2 py-0.5 rounded ${
+                  waqafPassed
+                    ? "bg-emerald-500/20 text-emerald-700 dark:text-emerald-300"
+                    : "bg-destructive/20 text-destructive"
+                }`}
+              >
+                {waqafCount}/6 Benar ({waqafPassed ? "Lolos" : "Belum Lolos"})
+              </span>
+            );
+          })()}
+        </div>
+
+        <p className="text-xs text-muted-foreground">
+          Centang simbol yang berhasil dijawab dengan benar oleh siswa (Minimal 3 dari 6 simbol untuk lulus):
+        </p>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+          {WAQAF_SYMBOLS.map((sym) => {
+            const isCorrect = (waqafTest as any)[sym.key] ?? false;
+            return (
+              <label
+                key={sym.key}
+                className={`flex items-center gap-2.5 p-2.5 rounded-md border cursor-pointer transition-colors ${
+                  isCorrect
+                    ? "border-emerald-500/50 bg-emerald-500/10 text-foreground"
+                    : "border-border bg-background hover:bg-muted/50"
+                }`}
+              >
+                <input
+                  type="checkbox"
+                  checked={isCorrect}
+                  onChange={(e) =>
+                    setWaqafTest({
+                      ...waqafTest,
+                      [sym.key]: e.target.checked,
+                    })
+                  }
+                  className="rounded border-input text-primary focus:ring-primary"
+                />
+                <div>
+                  <p className="text-xs font-semibold text-foreground">
+                    {sym.label}
+                  </p>
+                  <p className="text-[10px] text-muted-foreground">
+                    {sym.desc}
+                  </p>
+                </div>
+              </label>
+            );
+          })}
+        </div>
+
+        {Object.values(waqafTest).filter(Boolean).length < 3 && (
+          <p className="text-xs text-destructive font-medium">
+            * Minimal 3 simbol waqaf harus dijawab benar agar siswa dapat dinyatakan lulus.
+          </p>
+        )}
+      </div>
           <span
             className={`text-xs font-semibold px-2 py-0.5 rounded ${
               result.waqafPass

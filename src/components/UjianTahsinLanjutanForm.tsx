@@ -30,6 +30,16 @@ const KELANCARAN_OPTIONS = [
   { value: 60, label: "Tidak Lancar (60)" },
 ];
 
+// 📖 Daftar Surat & Ayat Default untuk Baris #1 s.d. #5
+// Anda dapat mengubah nama surat dan ayat di bawah ini kapan saja:
+export const DEFAULT_SOAL_LANJUTAN = [
+  { surah: "QS Maryam", ayat: "59-64" },
+  { surah: "QS Al-Kahfi", ayat: "35-38" },
+  { surah: "QS Al-Mu'minun", ayat: "1-7" },
+  { surah: "QS Asy-Syu'ara", ayat: "1-7" },
+  { surah: "QS An-Naml", ayat: "27-32" },
+];
+
 interface Props {
   onSubmit: (data: {
     entries: TahsinLanjutanEntry[];
@@ -60,8 +70,10 @@ export default function UjianTahsinLanjutanForm({
   const [isSavingDefault, setIsSavingDefault] = useState(false);
 
   const [entries, setEntries] = useState<TahsinLanjutanEntry[]>(
-    Array.from({ length: 5 }, () => ({
+    DEFAULT_SOAL_LANJUTAN.map((soal) => ({
       ...createEmptyTahsinLanjutanEntry(),
+      surah: soal.surah,
+      ayat: soal.ayat,
       kelancaran: 100,
     }))
   );

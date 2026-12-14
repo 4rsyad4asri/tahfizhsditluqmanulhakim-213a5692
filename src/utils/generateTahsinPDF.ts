@@ -377,9 +377,9 @@ export const generateTahsinPDF = async (data: TahsinExamData) => {
 
       const waqafLabels: Record<string, string> = {
         waqaf_lazim: "Waqaf Lazim (مـ)",
-        waqaf_mustahab: "Waqaf Mustahab (قلى)",
+        waqaf_mustahab: "Waqaf Aula (قلى)",
         waqaf_jaiz: "Waqaf Jaiz (ج)",
-        waqaf_mujawwaz: "Waqaf Mujawwaz (صلى)",
+        waqaf_mujawwaz: "Washal Aula (صلى)",
         waqaf_mamnu: "Waqaf Mamnu' (لا)",
         waqaf_muanaqah: "Waqaf Muanaqah (∴)",
       };

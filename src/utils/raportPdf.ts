@@ -934,9 +934,9 @@ function drawDetail(
 
     const labels: any = {
       waqaf_lazim: "Lazim",
-      waqaf_mustahab: "Mustahab",
+      waqaf_mustahab: "Aula",
       waqaf_jaiz: "Jaiz",
-      waqaf_mujawwaz: "Mujawwaz",
+      waqaf_mujawwaz: "Washal Aula",
       waqaf_mamnu: "Mamnu'",
       waqaf_muanaqah: "Muanaqah",
       washol_lazim: "Muanaqah",

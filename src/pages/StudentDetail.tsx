@@ -52,9 +52,9 @@ const KELANCARAN_OPTIONS = [
 const DETAIL_META_KEYS = ["catatanGuru", "catatanMode", "rumus", "predikat", "statusLabel", "documentStatus", "manualStopReason", "autoFailLog", "autoFailConfig", "verificationToken", "reportType", "tahfizhMode"];
 const WAQAF_LABELS: Record<string, string> = {
   waqaf_lazim: "Waqaf Lazim",
-  waqaf_mustahab: "Waqaf Mustahab",
+  waqaf_mustahab: "Waqaf Aula",
   waqaf_jaiz: "Waqaf Jaiz",
-  waqaf_mujawwaz: "Waqaf Mujawwaz",
+  waqaf_mujawwaz: "Washal Aula",
   waqaf_mamnu: "Waqaf Mamnu",
   waqaf_muanaqah: "Waqaf Muanaqah",
 };

@@ -74,9 +74,9 @@ export interface WaqafSymbolTest {
 
 export const WAQAF_SYMBOLS = [
   { key: "waqaf_lazim", label: "Waqaf Lazim (مـ)", desc: "Wajib berhenti" },
-  { key: "waqaf_mustahab", label: "Waqaf Mustahab (قلى)", desc: "Lebih baik berhenti" },
+  { key: "waqaf_mustahab", label: "Waqaf Aula (قلى)", desc: "Lebih baik berhenti" },
   { key: "waqaf_jaiz", label: "Waqaf Jaiz (ج)", desc: "Boleh berhenti atau lanjut" },
-  { key: "waqaf_mujawwaz", label: "Waqaf Mujawwaz (صلى)", desc: "Lebih baik lanjut" },
+  { key: "waqaf_mujawwaz", label: "Washal Aula (صلى)", desc: "Lebih baik lanjut" },
   { key: "waqaf_mamnu", label: "Waqaf Mamnu' (لا)", desc: "Tidak boleh berhenti" },
   { key: "waqaf_muanaqah", label: "Waqaf Muanaqah (∴)", desc: "Berhenti di salah satu tanda" },
 ];

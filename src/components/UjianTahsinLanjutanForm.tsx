@@ -736,7 +736,7 @@ export default function UjianTahsinLanjutanForm({
         </div>
 
         <p className="text-xs text-muted-foreground">
-          Centang simbol yang berhasil dijawab dengan benar oleh siswa (Minimal 3 dari 6 simbol untuk lulus):
+          Centang simbol yang berhasil dijawab dengan benar oleh siswa:
         </p>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-2">

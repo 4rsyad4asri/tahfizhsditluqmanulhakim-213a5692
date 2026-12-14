@@ -781,59 +781,7 @@ export default function UjianTahsinLanjutanForm({
           </p>
         )}
       </div>
-          <span
-            className={`text-xs font-semibold px-2 py-0.5 rounded ${
-              result.waqafPass
-                ? "bg-emerald-500/20 text-emerald-700 dark:text-emerald-300"
-                : "bg-destructive/20 text-destructive"
-            }`}
-          >
-            {result.waqafCorrectCount}/5 Benar (
-            {result.waqafPass ? "Memenuhi Syarat" : "Belum Memenuhi"})
-          </span>
-        </div>
-
-        <p className="text-xs text-muted-foreground">
-          Tandai simbol waqaf yang dijawab dengan benar oleh siswa (Minimal 3
-          benar untuk lulus):
-        </p>
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2">
-          {WAQAF_SYMBOLS.map((ws) => {
-            const isCorrect = (waqafTest as any)[ws.key] ?? false;
-            return (
-              <label
-                key={ws.key}
-                className={`flex items-center gap-2 p-2 rounded-md border cursor-pointer transition-colors ${
-                  isCorrect
-                    ? "bg-primary/10 border-primary/40 text-foreground"
-                    : "bg-background border-border text-muted-foreground hover:bg-muted/50"
-                }`}
-              >
-                <input
-                  type="checkbox"
-                  checked={isCorrect}
-                  onChange={(e) =>
-                    setWaqafTest({
-                      ...waqafTest,
-                      [ws.key]: e.target.checked,
-                    })
-                  }
-                  className="rounded border-input text-primary focus:ring-primary"
-                />
-                <span className="font-arabic text-lg font-bold text-primary">
-                  {ws.symbol}
-                </span>
-                <span className="text-xs">
-                  <strong className="text-foreground">{ws.name}</strong> -{" "}
-                  {ws.meaning}
-                </span>
-              </label>
-            );
-          })}
-        </div>
-      </div>
-
+         
       <div className="p-4 rounded-lg border border-border bg-card">
         <label className="block text-xs font-medium text-foreground mb-1">
           Catatan Penguji (Opsional)

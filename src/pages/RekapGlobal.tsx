@@ -238,10 +238,18 @@ export default function RekapGlobal() {
   const { data, isLoading, isFetching, refetch } = useQuery({
     queryKey: ["rekap-global"],
     queryFn: async () => {
-      const [ujianResult, academicYearsResult, academicSemestersResult] = await Promise.all([
+      const [ujianResult, academicYearsResult, academicSemestersResult, classesResult] = await Promise.all([
         supabase
           .from("ujian")
-          .select("id, student_id, mode, tanggal, created_at, nilai_akhir, status, nilai_aspek, grade, verification_token, document_status, assessed_by, class_name_at_exam, grade_at_exam, academic_year_id, academic_semester_id")
+          .select(`
+            id, student_id, mode, tanggal, created_at, nilai_akhir, status, nilai_aspek, grade,
+            verification_token, document_status, assessed_by, class_name_at_exam, grade_at_exam,
+            academic_year_id, academic_semester_id,
+            students (
+              id, name, nis, nisn, class_id,
+              classes ( id, name, grade )
+            )
+          `)
           .order("tanggal", { ascending: false })
           .order("created_at", { ascending: false }),
         supabase
@@ -252,37 +260,32 @@ export default function RekapGlobal() {
           .from("academic_semesters")
           .select("id, academic_year_id, semester_number, name, is_active")
           .order("semester_number", { ascending: true }),
+        supabase
+          .from("classes")
+          .select("id, name, grade")
+          .order("name", { ascending: true }),
       ]);
       const { data: ujianData, error: e1 } = ujianResult;
       if (e1) throw e1;
       if (academicYearsResult.error) throw academicYearsResult.error;
       if (academicSemestersResult.error) throw academicSemestersResult.error;
 
-      const studentIds = [...new Set((ujianData || []).map((u) => u.student_id))];
-      const { data: students } = studentIds.length
-        ? await supabase.from("students").select("id, name, class_id, nis, nisn").in("id", studentIds)
-        : { data: [] as any[] };
-      const classIds = [...new Set((students || []).map((s: any) => s.class_id))];
-      const { data: classes } = classIds.length
-        ? await supabase.from("classes").select("id, name, grade").in("id", classIds)
-        : { data: [] as any[] };
-
+      // Ambil nama penguji
       const assessorIds = [...new Set((ujianData || []).map((u: any) => u.assessed_by).filter(Boolean))];
       const { data: profiles } = assessorIds.length
         ? await supabase.from("profiles").select("id, full_name").in("id", assessorIds)
         : { data: [] as any[] };
-
-      const sMap = new Map((students || []).map((s: any) => [s.id, s]));
-      const cMap = new Map((classes || []).map((c: any) => [c.id, c]));
       const pMap = new Map((profiles || []).map((p: any) => [p.id, p]));
+
       const academicYears = academicYearsResult.data || [];
       const academicSemesters = academicSemestersResult.data || [];
       const academicYearMap = new Map(academicYears.map((year) => [year.id, year]));
       const academicSemesterMap = new Map(academicSemesters.map((semester) => [semester.id, semester]));
 
       const rows: Row[] = (ujianData || []).map((u: any) => {
-        const s = sMap.get(u.student_id) as any;
-        const c = s ? cMap.get(s.class_id) as any : null;
+        // Data siswa dan kelas langsung diambil dari relasi join
+        const s = u.students as any;
+        const c = s?.classes as any;
         const p = u.assessed_by ? (pMap.get(u.assessed_by) as any) : null;
         const syncedUjian = getSyncedUjian(u);
         const aspek = syncedUjian.nilai_aspek as any;
@@ -323,7 +326,12 @@ export default function RekapGlobal() {
           academicPeriod,
         };
       });
-      const classOptions = [...new Set((classes || []).map((c: any) => c?.name).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+      const classOptions = [
+        ...new Set([
+          ...(classesResult.data || []).map((c: any) => c?.name),
+          ...rows.map((r) => r.className),
+        ].filter(Boolean)),
+      ].sort((a, b) => a.localeCompare(b));
       return {
         rows,
         classOptions,

@@ -90,13 +90,41 @@ interface EditModalState {
 const BULAN_ROMAN = ["", "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI", "XII"];
 const DEFAULT_PRINCIPAL_NAME = "Amrullah Rozy Dalimunthe, S.Si";
 
-const generateNomorSertifikat = (tanggal: string, index: number): string => {
+const getAcademicYearCode = (academicYearName?: string | null, tanggal?: string): string => {
+  if (academicYearName) {
+    const match = academicYearName.match(/(\d{2,4})\s*\/\s*(\d{2,4})/);
+    if (match) {
+      const startYear = match[1].slice(-2);
+      const endYear = match[2].slice(-2);
+      return `${startYear}${endYear}`;
+    }
+  }
+  if (tanggal) {
+    const d = new Date(tanggal);
+    if (!isNaN(d.getTime())) {
+      const year = d.getFullYear();
+      const month = d.getMonth() + 1;
+      const startYear = month >= 7 ? year : year - 1;
+      const endYear = startYear + 1;
+      return `${String(startYear).slice(-2)}${String(endYear).slice(-2)}`;
+    }
+  }
+  return "2627";
+};
+
+const generateNomorSertifikat = (
+  tanggal: string,
+  index: number,
+  academicYearName?: string | null
+): string => {
   const date = new Date(tanggal);
-  const month = date.getMonth() + 1;
-  const bulanRoman = BULAN_ROMAN[month];
-  const nomorUrut = index + 134; // Mulai dari 134
+  const month = isNaN(date.getMonth()) ? 1 : date.getMonth() + 1;
+  const bulanRoman = BULAN_ROMAN[month] || "I";
+  const year = isNaN(date.getFullYear()) ? new Date().getFullYear() : date.getFullYear();
+  const nomorUrut = index + 134;
+  const tahunAjaranCode = getAcademicYearCode(academicYearName, tanggal);
   
-  return `${nomorUrut}/SDITLH/STQ/2526/${bulanRoman}/2026`;
+  return `${nomorUrut}/SDITLH/STQ/${tahunAjaranCode}/${bulanRoman}/${year}`;
 };
 
 const hasCertificateNumber = (ujian: any) =>
@@ -382,7 +410,7 @@ const RekapSertifikat = () => {
         // Gunakan nomor sertifikat dari database jika sudah ada, jika tidak generate otomatis
         const nomorSertifikatFromDb = u.nomor_sertifikat;
         const nomorSertifikat = receivesCertificateNumber
-          ? (nomorSertifikatFromDb || generateNomorSertifikat(u.tanggal, sequenceNumber))
+          ? (nomorSertifikatFromDb || generateNomorSertifikat(u.tanggal, sequenceNumber, academicYear?.name))
           : "-";
 
         const item: RekapItem = {

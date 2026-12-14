@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { ArrowLeft, Plus, Trash2, Info, Settings2, Calendar, Clock } from "lucide-react";
+import { ArrowLeft, Plus, Trash2, Info, Settings2, Calendar, Clock, Save } from "lucide-react";
 import { MobileErrorCounter } from "@/components/MobileErrorCounter";
 import {
   Tooltip,
@@ -30,8 +30,7 @@ const KELANCARAN_OPTIONS = [
   { value: 60, label: "Tidak Lancar (60)" },
 ];
 
-// 📖 Daftar Surat & Ayat Default untuk Baris #1 s.d. #5
-// Anda dapat mengubah nama surat dan ayat di bawah ini kapan saja:
+// 📖 Cadangan Default (jika database belum pernah disimpan melalui tombol web):
 export const DEFAULT_SOAL_LANJUTAN = [
   { surah: "QS Maryam", ayat: "59-64" },
   { surah: "QS Al-Kahfi", ayat: "35-38" },
@@ -68,6 +67,7 @@ export default function UjianTahsinLanjutanForm({
   const [defaultKelancaran, setDefaultKelancaran] = useState<number>(100);
   const [adminKelancaranInput, setAdminKelancaranInput] = useState<string>("100");
   const [isSavingDefault, setIsSavingDefault] = useState(false);
+  const [isSavingSoal, setIsSavingSoal] = useState(false);
 
   const [entries, setEntries] = useState<TahsinLanjutanEntry[]>(
     DEFAULT_SOAL_LANJUTAN.map((soal) => ({
@@ -93,50 +93,72 @@ export default function UjianTahsinLanjutanForm({
   const [tanggal, setTanggal] = useState(now.toISOString().split("T")[0]);
   const [waktu, setWaktu] = useState(now.toTimeString().slice(0, 5));
 
-  // Ambil pengaturan default kelancaran sistem dari database
+  // Ambil pengaturan sistem (Default Kelancaran & Default Soal) dari database
   useEffect(() => {
     let isMounted = true;
-    async function loadDefaultKelancaran() {
+    async function loadSettings() {
       try {
         const { data, error } = await supabase
           .from("app_settings")
-          .select("value")
-          .eq("id", "tahsin-lanjutan-default-kelancaran")
-          .maybeSingle();
+          .select("id, value")
+          .in("id", [
+            "tahsin-lanjutan-default-kelancaran",
+            "tahsin-lanjutan-default-soal",
+          ]);
 
         if (error) {
-          console.error("Gagal membaca default kelancaran:", error);
+          console.error("Gagal membaca pengaturan sistem:", error);
           return;
         }
 
-        if (data?.value) {
-          const rawVal =
-            (data.value as any)?.default_kelancaran ?? data.value;
-          const numeric =
-            typeof rawVal === "number" ? rawVal : parseInt(String(rawVal ?? ""), 10);
-          const normalized = !Number.isNaN(numeric)
-            ? Math.min(100, Math.max(60, Math.round(numeric)))
-            : 100;
+        if (data && isMounted) {
+          // 1. Baca Default Kelancaran
+          let normalizedKelancaran = 100;
+          const kelancaranSetting = data.find(
+            (s) => s.id === "tahsin-lanjutan-default-kelancaran"
+          );
+          if (kelancaranSetting?.value) {
+            const rawVal =
+              (kelancaranSetting.value as any)?.default_kelancaran ??
+              kelancaranSetting.value;
+            const numeric =
+              typeof rawVal === "number"
+                ? rawVal
+                : parseInt(String(rawVal ?? ""), 10);
+            normalizedKelancaran = !Number.isNaN(numeric)
+              ? Math.min(100, Math.max(60, Math.round(numeric)))
+              : 100;
 
-          if (isMounted) {
-            setDefaultKelancaran(normalized);
-            setAdminKelancaranInput(String(normalized));
-
-            // Terapkan nilai default sistem ke butir baris di form
-            setEntries((prev) =>
-              prev.map((item) => ({
-                ...item,
-                kelancaran: normalized,
-              }))
-            );
+            setDefaultKelancaran(normalizedKelancaran);
+            setAdminKelancaranInput(String(normalizedKelancaran));
           }
+
+          // 2. Baca Default Soal (Surat & Ayat)
+          const soalSetting = data.find(
+            (s) => s.id === "tahsin-lanjutan-default-soal"
+          );
+          const rawSoal = (soalSetting?.value as any)?.soal;
+          const loadedSoal: { surah: string; ayat: string }[] =
+            Array.isArray(rawSoal) && rawSoal.length > 0
+              ? rawSoal
+              : DEFAULT_SOAL_LANJUTAN;
+
+          // Terapkan ke state form
+          setEntries(
+            loadedSoal.map((soal) => ({
+              ...createEmptyTahsinLanjutanEntry(),
+              surah: soal.surah,
+              ayat: soal.ayat,
+              kelancaran: normalizedKelancaran,
+            }))
+          );
         }
       } catch (err) {
-        console.error("Error loading default kelancaran:", err);
+        console.error("Error loading settings:", err);
       }
     }
 
-    loadDefaultKelancaran();
+    loadSettings();
     return () => {
       isMounted = false;
     };
@@ -177,16 +199,42 @@ export default function UjianTahsinLanjutanForm({
     }
   };
 
+  // Simpan daftar surat & ayat saat ini sebagai default sistem (Khusus Admin)
+  const handleSaveDefaultSoal = async () => {
+    setIsSavingSoal(true);
+    try {
+      const soalToSave = entries.map((item) => ({
+        surah: item.surah.trim(),
+        ayat: item.ayat.trim(),
+      }));
+
+      const { error } = await supabase.from("app_settings").upsert({
+        id: "tahsin-lanjutan-default-soal",
+        value: { soal: soalToSave },
+        updated_at: new Date().toISOString(),
+      });
+
+      if (error) throw error;
+
+      toast.success(
+        `Berhasil menyimpan ${soalToSave.length} baris soal sebagai default sistem!`
+      );
+    } catch (err: any) {
+      toast.error(
+        "Gagal menyimpan default soal: " + (err.message || "Error")
+      );
+    } finally {
+      setIsSavingSoal(false);
+    }
+  };
+
   const updateEntry = (
     index: number,
     field: keyof TahsinLanjutanEntry,
     value: any
   ) => {
     const updated = [...entries];
-    updated[index] = {
-      ...updated[index],
-      [field]: value,
-    };
+    updated[index] = { ...updated[index], [field]: value };
     setEntries(updated);
   };
 
@@ -212,33 +260,39 @@ export default function UjianTahsinLanjutanForm({
     waqafTest
   );
 
-  const waqafPassed = Object.values(waqafTest).filter(Boolean).length >= 3;
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
 
-  const handleSubmit = () => {
     onSubmit({
       entries,
       config,
       penaltiWaqaf,
       waqafTest,
       catatan_guru: catatanGuru,
-      ...result,
+      nilaiAkhir: result.nilaiAkhir,
+      status: result.status,
+      grade: result.grade,
+      predikat: result.predikat,
       tanggal,
       waktu,
     });
   };
 
   return (
-    <div className="bg-card rounded-lg border border-border p-5 max-sm:p-3 shadow-card animate-scale-in space-y-4 max-sm:space-y-3">
-      <button
-        type="button"
-        onClick={onCancel}
-        className="inline-flex items-center gap-2 rounded-xl border border-input bg-background px-3 py-2 text-sm font-medium text-foreground hover:bg-muted"
-      >
-        <ArrowLeft className="h-4 w-4" />
-        Kembali
-      </button>
+    <form onSubmit={handleSubmit} className="space-y-6">
+      <div className="flex items-center justify-between">
+        <button
+          type="button"
+          onClick={onCancel}
+          className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground"
+        >
+          <ArrowLeft className="w-4 h-4" /> Kembali
+        </button>
 
-      <h4 className="font-semibold text-foreground">Ujian Tahsin Lanjutan</h4>
+        <span className="text-xs font-semibold px-2.5 py-1 rounded-full bg-primary/10 text-primary">
+          Tahsin Lanjutan (Al-Qur'an)
+        </span>
+      </div>
 
       <div className="grid grid-cols-2 gap-3">
         <div>
@@ -272,69 +326,43 @@ export default function UjianTahsinLanjutanForm({
             Rumus & Penalti Penilaian
           </h5>
           <button
+            type="button"
             onClick={() => setShowConfig(!showConfig)}
-            className="flex items-center gap-1 text-xs text-primary hover:underline"
+            className="text-xs text-primary hover:underline flex items-center gap-1"
           >
             <Settings2 className="w-3.5 h-3.5" />
-            {showConfig ? "Tutup Pengaturan" : "Edit Nilai Penalti"}
+            {showConfig ? "Tutup Pengaturan" : "Ubah Bobot Penalti"}
           </button>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 max-sm:grid-cols-1 gap-3">
-          <div className="p-3 rounded-md bg-destructive/5 border border-destructive/20">
-            <p className="text-xs font-semibold text-foreground mb-1">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+          <div className="p-2.5 rounded-md bg-destructive/10 border border-destructive/20 text-xs">
+            <span className="font-semibold text-destructive block mb-0.5">
               Lahn Jali
-            </p>
-            <p className="text-[10px] text-muted-foreground">
-              Salah huruf, harakat, tasydid
-            </p>
-            <p className="text-xs font-bold text-destructive mt-1">
-              Penalti: -{config.penalti_lahn_jali} poin / kesalahan
-            </p>
+            </span>
+            <span className="text-muted-foreground">
+              -{config.penalti_lahn_jali} poin per kesalahan
+            </span>
           </div>
 
-          <div className="p-3 rounded-md bg-warning/5 border border-warning/20">
-            <p className="text-xs font-semibold text-foreground mb-1">
+          <div className="p-2.5 rounded-md bg-warning/10 border border-warning/20 text-xs">
+            <span className="font-semibold text-warning block mb-0.5">
               Lahn Khofi
-            </p>
-            <p className="text-[10px] text-muted-foreground">
-              Mad, qalqalah, tajwid
-            </p>
-            <p className="text-xs font-bold text-orange-600 mt-1">
-              Penalti: -{config.penalti_lahn_khofi} poin / kesalahan
-            </p>
+            </span>
+            <span className="text-muted-foreground">
+              -{config.penalti_lahn_khofi} poin per kesalahan
+            </span>
           </div>
 
-          <div className="p-3 rounded-md bg-accent/50 border border-border">
-            <p className="text-xs font-semibold text-foreground mb-1">
-              Waqaf & Ibtida
-            </p>
-            <p className="text-[10px] text-muted-foreground">
-              Kesalahan berhenti & memulai
-            </p>
-            <p className="text-xs font-bold text-foreground mt-1">
-              Penalti: -{penaltiWaqaf} poin / kesalahan
-            </p>
-          </div>
-
-          {/* Kartu Default Kelancaran Sistem */}
-          <div className="p-3 rounded-md bg-primary/5 border border-primary/20 flex flex-col justify-between">
-            <div>
-              <div className="flex items-center justify-between mb-1">
-                <p className="text-xs font-semibold text-foreground">
-                  Default Kelancaran
-                </p>
-                <span className="text-[10px] px-1.5 py-0.5 rounded bg-primary/10 text-primary font-bold">
-                  {defaultKelancaran}
-                </span>
-              </div>
-              <p className="text-[10px] text-muted-foreground">
-                Skor awal setiap baris (60-100)
-              </p>
+          <div className="p-2.5 rounded-md bg-primary/10 border border-primary/20 text-xs">
+            <div className="flex items-center justify-between mb-0.5">
+              <span className="font-semibold text-primary">Default Kelancaran</span>
+              <span className="px-1.5 py-0.2 text-[10px] font-bold rounded bg-primary/20 text-primary">
+                {defaultKelancaran}
+              </span>
             </div>
-
             {isAdmin ? (
-              <div className="mt-2 pt-2 border-t border-primary/20">
+              <div className="mt-1">
                 <div className="flex items-center gap-1.5">
                   <input
                     type="number"
@@ -368,64 +396,70 @@ export default function UjianTahsinLanjutanForm({
         </div>
 
         {showConfig && (
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 p-3 rounded-md bg-background border border-border">
-            <div>
-              <label className="block text-xs font-medium text-muted-foreground mb-1">
-                Penalti Lahn Jali
-              </label>
-              <input
-                type="number"
-                min={0}
-                max={10}
-                value={config.penalti_lahn_jali}
-                onChange={(e) =>
-                  setConfig({
-                    ...config,
-                    penalti_lahn_jali: parseFloat(e.target.value) || 0,
-                  })
-                }
-                className="w-full px-3 py-2 rounded-md border border-input bg-background text-foreground text-sm focus:outline-none focus:ring-2 focus:ring-ring"
-              />
-            </div>
+          <div className="p-3 rounded-md bg-background border border-border space-y-3">
+            <p className="text-xs font-medium text-foreground">
+              Konfigurasi Penalti Ujian Ini:
+            </p>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div>
+                <label className="block text-xs text-muted-foreground mb-1">
+                  Penalti Lahn Jali (poin)
+                </label>
+                <input
+                  type="number"
+                  min={1}
+                  max={10}
+                  value={config.penalti_lahn_jali}
+                  onChange={(e) =>
+                    setConfig({
+                      ...config,
+                      penalti_lahn_jali: parseInt(e.target.value) || 2,
+                    })
+                  }
+                  className="w-full px-3 py-1.5 rounded-md border border-input bg-background text-foreground text-sm"
+                />
+              </div>
 
-            <div>
-              <label className="block text-xs font-medium text-muted-foreground mb-1">
-                Penalti Lahn Khofi
-              </label>
-              <input
-                type="number"
-                min={0}
-                max={10}
-                value={config.penalti_lahn_khofi}
-                onChange={(e) =>
-                  setConfig({
-                    ...config,
-                    penalti_lahn_khofi: parseFloat(e.target.value) || 0,
-                  })
-                }
-                className="w-full px-3 py-2 rounded-md border border-input bg-background text-foreground text-sm focus:outline-none focus:ring-2 focus:ring-ring"
-              />
-            </div>
+              <div>
+                <label className="block text-xs text-muted-foreground mb-1">
+                  Penalti Lahn Khofi (poin)
+                </label>
+                <input
+                  type="number"
+                  min={0.5}
+                  max={5}
+                  step={0.5}
+                  value={config.penalti_lahn_khofi}
+                  onChange={(e) =>
+                    setConfig({
+                      ...config,
+                      penalti_lahn_khofi: parseFloat(e.target.value) || 1,
+                    })
+                  }
+                  className="w-full px-3 py-1.5 rounded-md border border-input bg-background text-foreground text-sm"
+                />
+              </div>
 
-            <div>
-              <label className="block text-xs font-medium text-muted-foreground mb-1">
-                Penalti Waqaf
-              </label>
-              <input
-                type="number"
-                min={0}
-                max={10}
-                value={penaltiWaqaf}
-                onChange={(e) =>
-                  setPenaltiWaqaf(parseFloat(e.target.value) || 0)
-                }
-                className="w-full px-3 py-2 rounded-md border border-input bg-background text-foreground text-sm focus:outline-none focus:ring-2 focus:ring-ring"
-              />
+              <div>
+                <label className="block text-xs text-muted-foreground mb-1">
+                  Penalti Waqaf & Ibtida (poin)
+                </label>
+                <input
+                  type="number"
+                  min={1}
+                  max={10}
+                  value={penaltiWaqaf}
+                  onChange={(e) =>
+                    setPenaltiWaqaf(parseInt(e.target.value) || 2)
+                  }
+                  className="w-full px-3 py-1.5 rounded-md border border-input bg-background text-foreground text-sm"
+                />
+              </div>
             </div>
           </div>
         )}
 
-        <div className="hidden sm:block p-3 rounded-md bg-accent/50 border border-border space-y-1">
+        <div className="hidden sm:block rounded-md bg-accent/50 border border-border p-3 space-y-1">
           <p className="text-xs font-semibold text-foreground">
             Rumus Nilai Per Surat (Tahsin Lanjutan):
           </p>
@@ -454,6 +488,30 @@ export default function UjianTahsinLanjutanForm({
       </div>
 
       <div className="space-y-4">
+        {/* Header Bagian Soal + Tombol Simpan Default untuk Admin */}
+        <div className="flex flex-wrap items-center justify-between gap-2 p-3 rounded-lg bg-card border border-border">
+          <div>
+            <h5 className="text-sm font-semibold text-foreground">
+              Daftar Baris Soal ({entries.length} Baris)
+            </h5>
+            <p className="text-xs text-muted-foreground">
+              Materi surat dan ayat yang diujikan (tetap dapat diedit penguji per siswa)
+            </p>
+          </div>
+          {isAdmin && (
+            <button
+              type="button"
+              onClick={handleSaveDefaultSoal}
+              disabled={isSavingSoal}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-md bg-primary text-primary-foreground hover:bg-primary/90 disabled:opacity-50 transition-colors shadow-sm"
+              title="Simpan susunan surat & ayat saat ini ke database agar otomatis muncul untuk semua guru"
+            >
+              <Save className="w-3.5 h-3.5" />
+              {isSavingSoal ? "Menyimpan..." : "Simpan Susunan Ini Jadi Default"}
+            </button>
+          )}
+        </div>
+
         {entries.map((entry, index) => {
           const availableOptions = KELANCARAN_OPTIONS.some(
             (o) => o.value === entry.kelancaran
@@ -496,7 +554,9 @@ export default function UjianTahsinLanjutanForm({
                   <input
                     type="text"
                     value={entry.surah}
-                    onChange={(e) => updateEntry(index, "surah", e.target.value)}
+                    onChange={(e) =>
+                      updateEntry(index, "surah", e.target.value)
+                    }
                     placeholder="Contoh: Al-Baqarah"
                     className="w-full px-3 py-2 rounded-md border border-input bg-background text-foreground text-sm focus:outline-none focus:ring-2 focus:ring-ring"
                   />
@@ -639,140 +699,136 @@ export default function UjianTahsinLanjutanForm({
 
       <div className="p-4 rounded-lg border-2 border-violet-500/30 bg-violet-500/5 space-y-3">
         <div className="flex items-center justify-between">
-          <h5 className="text-sm font-semibold text-foreground flex items-center gap-1.5">
-            Tes Pemahaman Simbol Waqaf
-            <TooltipProvider delayDuration={200}>
+          <div className="flex items-center gap-2">
+            <h5 className="text-sm font-semibold text-foreground">
+              Uji Teori Tanda Waqaf (5 Simbol)
+            </h5>
+            <TooltipProvider>
               <Tooltip>
                 <TooltipTrigger asChild>
-                  <Info className="w-3.5 h-3.5 text-muted-foreground/60 hover:text-violet-600 cursor-help transition-colors" />
+                  <Info className="w-4 h-4 text-muted-foreground cursor-help" />
                 </TooltipTrigger>
-                <TooltipContent
-                  side="top"
-                  className="max-w-[280px] whitespace-pre-line text-xs"
-                >
-                  Centang simbol waqaf yang berhasil dijawab dengan benar oleh
-                  siswa.
+                <TooltipContent className="max-w-xs">
+                  <p className="text-xs">
+                    Siswa harus menjawab benar minimal 3 dari 5 simbol waqaf
+                    untuk dapat dinyatakan LULUS.
+                  </p>
                 </TooltipContent>
               </Tooltip>
             </TooltipProvider>
-          </h5>
-
+          </div>
           <span
-            className={`text-xs font-bold px-2 py-0.5 rounded-full ${
-              waqafPassed
-                ? "bg-success/20 text-success"
+            className={`text-xs font-semibold px-2 py-0.5 rounded ${
+              result.waqafPass
+                ? "bg-emerald-500/20 text-emerald-700 dark:text-emerald-300"
                 : "bg-destructive/20 text-destructive"
             }`}
           >
-            {waqafPassed ? "Lolos" : "Belum Lolos"}
+            {result.waqafCorrectCount}/5 Benar (
+            {result.waqafPass ? "Memenuhi Syarat" : "Belum Memenuhi"})
           </span>
         </div>
 
-        <p className="text-[11px] text-muted-foreground">
-          Centang simbol yang berhasil dijawab dengan benar dan lancar:
+        <p className="text-xs text-muted-foreground">
+          Tandai simbol waqaf yang dijawab dengan benar oleh siswa (Minimal 3
+          benar untuk lulus):
         </p>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
-          {WAQAF_SYMBOLS.map((sym) => (
-            <label
-              key={sym.key}
-              className={`flex items-center gap-2 p-2.5 rounded-md border cursor-pointer transition-colors ${
-                (waqafTest as any)[sym.key]
-                  ? "border-success/50 bg-success/10"
-                  : "border-border bg-background hover:bg-muted/50"
-              }`}
-            >
-              <input
-                type="checkbox"
-                checked={(waqafTest as any)[sym.key]}
-                onChange={(e) =>
-                  setWaqafTest({
-                    ...waqafTest,
-                    [sym.key]: e.target.checked,
-                  })
-                }
-                className="rounded border-input"
-              />
-              <div>
-                <p className="text-xs font-medium text-foreground">
-                  {sym.label}
-                </p>
-                <p className="text-[10px] text-muted-foreground">
-                  {sym.desc}
-                </p>
-              </div>
-            </label>
-          ))}
+        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2">
+          {WAQAF_SYMBOLS.map((ws) => {
+            const isCorrect = (waqafTest as any)[ws.key] ?? false;
+            return (
+              <label
+                key={ws.key}
+                className={`flex items-center gap-2 p-2 rounded-md border cursor-pointer transition-colors ${
+                  isCorrect
+                    ? "bg-primary/10 border-primary/40 text-foreground"
+                    : "bg-background border-border text-muted-foreground hover:bg-muted/50"
+                }`}
+              >
+                <input
+                  type="checkbox"
+                  checked={isCorrect}
+                  onChange={(e) =>
+                    setWaqafTest({
+                      ...waqafTest,
+                      [ws.key]: e.target.checked,
+                    })
+                  }
+                  className="rounded border-input text-primary focus:ring-primary"
+                />
+                <span className="font-arabic text-lg font-bold text-primary">
+                  {ws.symbol}
+                </span>
+                <span className="text-xs">
+                  <strong className="text-foreground">{ws.name}</strong> -{" "}
+                  {ws.meaning}
+                </span>
+              </label>
+            );
+          })}
         </div>
-
-        {!waqafPassed && (
-          <p className="text-xs text-destructive font-medium">
-            Minimal 3 simbol waqaf harus dijawab benar agar lulus ujian.
-          </p>
-        )}
       </div>
 
-      <div className="pt-2 border-t border-border">
-        <h5 className="text-sm font-semibold text-foreground mb-1">
-          Catatan Guru
-        </h5>
+      <div className="p-4 rounded-lg border border-border bg-card">
+        <label className="block text-xs font-medium text-foreground mb-1">
+          Catatan Penguji (Opsional)
+        </label>
         <textarea
           value={catatanGuru}
           onChange={(e) => setCatatanGuru(e.target.value)}
-          placeholder="Catatan tambahan untuk siswa..."
-          className="w-full min-h-[60px] px-3 py-2 rounded-md border border-input bg-background text-foreground text-sm focus:outline-none focus:ring-2 focus:ring-ring resize-y"
+          placeholder="Tuliskan catatan khusus atau evaluasi bacaan siswa..."
+          rows={3}
+          className="w-full px-3 py-2 rounded-md border border-input bg-background text-foreground text-sm focus:outline-none focus:ring-2 focus:ring-ring"
         />
+        <p className="text-[11px] text-muted-foreground mt-1">
+          Jika dikosongkan, sistem akan otomatis membuat catatan evaluasi
+          berdasarkan jenis kesalahan siswa.
+        </p>
       </div>
 
-      <div
-        className={`p-4 rounded-md ${
-          result.status === "Lulus" ? "bg-success/10" : "bg-destructive/10"
-        }`}
-      >
+      <div className="p-4 rounded-lg border-2 border-primary/30 bg-primary/5 space-y-2">
         <div className="flex items-center justify-between">
           <div>
-            <p className="text-sm font-medium text-foreground">Nilai Akhir</p>
-            <p className="text-3xl font-bold text-foreground">
+            <p className="text-xs text-muted-foreground">Nilai Akhir</p>
+            <p className="text-3xl font-extrabold text-primary">
               {result.nilaiAkhir}
             </p>
           </div>
-
           <div className="text-right">
-            <p
-              className={`text-xl font-bold ${
-                result.status === "Lulus" ? "text-success" : "text-destructive"
+            <span
+              className={`inline-block px-3 py-1 rounded-full text-xs font-bold ${
+                result.status === "Lulus"
+                  ? "bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30"
+                  : "bg-destructive/20 text-destructive border border-destructive/30"
               }`}
             >
-              {result.predikat}
+              {result.status.toUpperCase()}
+            </span>
+            <p className="text-xs text-muted-foreground mt-1">
+              Grade {result.grade} · {result.predikat}
             </p>
-            <p className="text-sm font-medium">
-              {result.status === "Lulus" ? "LULUS" : "BELUM LULUS"}
-            </p>
-            {!waqafPassed && (
-              <p className="text-[10px] text-destructive">
-                Gagal tes simbol waqaf
-              </p>
-            )}
-            <p className="text-xs text-muted-foreground">Grade {result.grade}</p>
           </div>
         </div>
       </div>
 
-      <div className="flex gap-2 justify-end">
+      <div className="flex items-center justify-end gap-3 pt-2">
         <button
+          type="button"
           onClick={onCancel}
-          className="px-4 py-2 rounded-md text-sm font-medium bg-muted text-muted-foreground hover:bg-muted/80 transition-colors"
+          disabled={isPending}
+          className="px-4 py-2 rounded-md border border-input bg-background text-foreground text-sm font-medium hover:bg-accent disabled:opacity-50"
         >
           Batal
         </button>
         <button
-          onClick={handleSubmit}
+          type="submit"
           disabled={isPending}
-          className="px-4 py-2 rounded-md text-sm font-medium gradient-islamic text-primary-foreground hover:opacity-90 transition-opacity disabled:opacity-50"
+          className="px-6 py-2 rounded-md bg-primary text-primary-foreground text-sm font-semibold hover:bg-primary/90 disabled:opacity-50 shadow-sm"
         >
-          {isPending ? "Menyimpan..." : "Simpan Hasil Ujian Tahsin Lanjutan"}
+          {isPending ? "Menyimpan..." : "Simpan Hasil Ujian"}
         </button>
       </div>
-    </div>
+    </form>
   );
 }

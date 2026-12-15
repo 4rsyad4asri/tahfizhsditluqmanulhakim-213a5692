@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { ArrowLeft, Settings2, Trash2, Calendar, Clock, Save } from "lucide-react";
+import { ArrowLeft, Settings2, Trash2, Calendar, Clock, Save, Plus } from "lucide-react";
 import { MobileErrorCounter } from "@/components/MobileErrorCounter";
 import { useAuthContext } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
@@ -164,6 +164,13 @@ export default function UjianTahsinDasarForm({
   const removeEntry = (index: number) => {
     if (entries.length <= 1) return;
     setEntries(entries.filter((_, i) => i !== index));
+  };
+
+      const addEntry = () => {
+    setEntries((prev) => [
+      ...prev,
+      createEmptyTahsinDasarEntry(`EBTA ${prev.length + 1}`, defaultKelancaran),
+    ]);
   };
 
   const result = calculateTahsinDasarResult(entries, config);
@@ -374,27 +381,140 @@ export default function UjianTahsinDasarForm({
         </details>
       </div>
 
-      <div className="space-y-4">
+           <div className="space-y-4">
         {entries.map((entry, index) => (
           <div
             key={index}
             className="p-4 max-sm:p-3 rounded-lg border border-border bg-muted/30 space-y-3"
           >
-            <div className="flex items-center justify-between">
-              <h5 className="text-sm font-semibold text-foreground">
-                {entry.nama_ebta}
-              </h5>
+            {/* Header Judul EBTA yang Bisa Diedit */}
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2 flex-1 min-w-0">
+                <span className="text-xs font-bold text-muted-foreground bg-muted px-2 py-1 rounded shrink-0">
+                  #{index + 1}
+                </span>
+                <input
+                  type="text"
+                  value={entry.nama_ebta}
+                  onChange={(e) => updateEntry(index, "nama_ebta", e.target.value)}
+                  placeholder="Nama Butir / Halaman EBTA..."
+                  className="w-full font-semibold text-sm px-2.5 py-1.5 rounded-md border border-input bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-primary"
+                />
+              </div>
 
               {entries.length > 1 && (
                 <button
+                  type="button"
                   onClick={() => removeEntry(index)}
-                  className="text-destructive hover:text-destructive/80"
-                  title="Hapus"
+                  className="p-1.5 text-destructive hover:bg-destructive/10 rounded-md transition-colors shrink-0"
+                  title="Hapus Butir Ini"
                 >
                   <Trash2 className="w-4 h-4" />
                 </button>
               )}
             </div>
+
+            {/* 1. Kelancaran */}
+            <div className="p-3 max-sm:p-2 rounded-md bg-primary/10 border-2 border-primary/30">
+              <h6 className="text-xs font-semibold text-foreground mb-2">
+                1. Kelancaran (Prioritas Utama)
+              </h6>
+              <select
+                value={entry.kelancaran}
+                onChange={(e) =>
+                  updateEntry(index, "kelancaran", parseInt(e.target.value))
+                }
+                className="w-full max-sm:min-h-11 px-3 py-2 rounded-md border border-input bg-background text-foreground text-sm focus:outline-none focus:ring-2 focus:ring-ring"
+              >
+                {KELANCARAN_OPTIONS.map((opt) => (
+                  <option key={opt.value} value={opt.value}>
+                    {opt.label}
+                  </option>
+                ))}
+              </select>
+              <p className="text-[10px] text-muted-foreground mt-1">
+                Default sistem: {defaultKelancaran} (dapat disesuaikan jika siswa tidak lancar)
+              </p>
+            </div>
+
+            {/* 2. Lahn Jali */}
+            <div className="p-3 max-sm:p-2 rounded-md bg-destructive/5 border border-destructive/20">
+              <h6 className="text-xs font-semibold text-foreground mb-2">
+                2. Lahn Jali (-{config.penalti_lahn_jali}/kesalahan)
+              </h6>
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                {[
+                  { key: "salah_huruf", label: "Salah Huruf" },
+                  { key: "salah_harakat", label: "Salah Harakat" },
+                  { key: "salah_tasydid", label: "Salah Tasydid" },
+                ].map((f) => (
+                  <div key={f.key} className="min-w-0 last:col-span-2 sm:last:col-span-1">
+                    <span className="mb-1 block min-h-7 text-[11px] leading-tight text-muted-foreground sm:min-h-0">
+                      {f.label}
+                    </span>
+                    <MobileErrorCounter
+                      label={`${f.label} EBTA ${entry.nama_ebta}`}
+                      value={(entry as any)[f.key] ?? 0}
+                      max={50}
+                      onChange={(value) =>
+                        updateEntry(index, f.key as keyof TahsinDasarEntry, value)
+                      }
+                    />
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* 3. Lahn Khofi */}
+            <div className="p-3 max-sm:p-2 rounded-md bg-warning/5 border border-warning/20">
+              <h6 className="text-xs font-semibold text-foreground mb-2">
+                3. Lahn Khofi (-{config.penalti_lahn_khofi}/kesalahan)
+              </h6>
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
+                {[
+                  { key: "kesalahan_mad", label: "Mad" },
+                  { key: "kesalahan_qalqalah", label: "Qalqalah" },
+                  { key: "kesalahan_tajwid", label: "Tajwid" },
+                  { key: "kesalahan_waqaf", label: "Waqaf" },
+                ].map((f) => (
+                  <div key={f.key} className="min-w-0">
+                    <span className="mb-1 block min-h-7 text-[11px] leading-tight text-muted-foreground sm:min-h-0">
+                      {f.label}
+                    </span>
+                    <MobileErrorCounter
+                      label={`${f.label} EBTA ${entry.nama_ebta}`}
+                      value={(entry as any)[f.key] ?? 0}
+                      max={50}
+                      onChange={(value) =>
+                        updateEntry(index, f.key as keyof TahsinDasarEntry, value)
+                      }
+                    />
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* Nilai Per Butir */}
+            <div className="p-2 rounded-md bg-muted text-center">
+              <p className="text-xs text-muted-foreground">
+                Nilai {entry.nama_ebta}:
+              </p>
+              <p className="text-xl font-bold text-primary">
+                {calculateNilaiTahsinDasar(entry, config)}
+              </p>
+            </div>
+          </div>
+        ))}
+
+        {/* Tombol Tambah Butir Soal */}
+        <button
+          type="button"
+          onClick={addEntry}
+          className="w-full py-2.5 px-4 border-2 border-dashed border-primary/30 rounded-lg text-sm font-semibold text-primary hover:bg-primary/5 transition-colors flex items-center justify-center gap-2"
+        >
+          <Plus className="w-4 h-4" /> Tambah Butir Soal
+        </button>
+      </div>
 
             <div className="p-3 max-sm:p-2 rounded-md bg-primary/10 border-2 border-primary/30">
               <h6 className="text-xs font-semibold text-foreground mb-2">

@@ -190,7 +190,7 @@ export default function Profile() {
           <section className="bg-card border border-border rounded-xl p-6 space-y-4 shadow-card">
             <h3 className="font-semibold text-foreground">Pengaturan Rapor Global</h3>
             <p className="text-xs text-muted-foreground">
-              Perubahan ini otomatis digunakan oleh semua jenis rapor pada seluruh akun.
+              Perubahan ini otomatis digunakan oleh semua jenis rapor (Tahfizh, Tahsin Dasar, Tahsin Lanjutan) pada seluruh akun.
             </p>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <TextInput
@@ -216,10 +216,24 @@ export default function Profile() {
                 onChange={(headmaster) => setRaportHeader({ ...raportHeader, headmaster })}
               />
               <TextInput
-                label="Kota"
+                label="Kota Titimangsa Rapor"
                 value={raportHeader.city}
                 onChange={(city) => setRaportHeader({ ...raportHeader, city })}
               />
+              <div>
+                <label className="block text-xs font-medium text-muted-foreground mb-1">
+                  Tanggal Terbit Rapor (Titimangsa)
+                </label>
+                <input
+                  type="date"
+                  value={raportHeader.fixedDate || ""}
+                  onChange={(e) => setRaportHeader({ ...raportHeader, fixedDate: e.target.value })}
+                  className="w-full px-3 py-2 rounded-md border border-input bg-background text-foreground text-sm focus:outline-none focus:ring-2 focus:ring-ring"
+                />
+                <p className="text-[11px] text-muted-foreground mt-1">
+                  Pilih tanggal untuk menyeragamkan titimangsa semua rapor (misal 19/12/2026). Kosongkan jika ingin mengikuti tanggal ujian masing-masing siswa.
+                </p>
+              </div>
             </div>
           </section>
         )}

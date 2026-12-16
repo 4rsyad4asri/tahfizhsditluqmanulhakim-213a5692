@@ -49,6 +49,7 @@ export interface RaportHeader {
   nip: string;
   city: string;
   examinerTitle: string;
+  fixedDate?: string; // Tanggal serentak titimangsa rapor (opsional)
 }
 
 export interface RaportAssets {
@@ -1093,7 +1094,7 @@ function drawSignatures(
       line: true,
     },
     {
-      title1: `${header.city}, ${fmtTanggal(data.tanggal)}`,
+      title1: `${header.city}, ${fmtTanggal(header.fixedDate?.trim() ? header.fixedDate : data.tanggal)}`,
       title2: `${header.headmasterTitle},`,
       name: header.headmaster,
       sub: `NIP: ${header.nip}`,

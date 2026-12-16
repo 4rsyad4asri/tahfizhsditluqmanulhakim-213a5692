@@ -287,6 +287,7 @@ export default function RaportPreviewDialog({
       .then(([globalHeader, globalTableLayouts]) => {
         if (!alive) return;
         setHeader(globalHeader);
+        setTableLayouts(globalTableLayouts); // <-- tambahkan baris ini kembali
         if (globalHeader.fixedDate) {
           setTanggal(globalHeader.fixedDate);
         }
@@ -308,7 +309,7 @@ export default function RaportPreviewDialog({
           : ""
       );
 
-      setTanggal(activeUjian?.tanggal || new Date().toISOString().split("T")[0]);
+      setTanggal(header.fixedDate?.trim() || activeUjian?.tanggal || new Date().toISOString().split("T")[0]);
     }
   }, [open, activeUjian]);
 

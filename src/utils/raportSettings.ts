@@ -12,14 +12,20 @@ export const DEFAULT_RAPORT_HEADER: RaportHeader = {
   headmaster: "Amrullah Rozy Dalimunthe, S.Si",
   headmasterTitle: "Kepala Sekolah",
   nip: "-",
-  city: "Sunggal",
+  city: "Sei Mencirim", // Diubah dari Sunggal
   examinerTitle: "Guru Tahfizh",
+  fixedDate: "2026-12-19", // Default 19 Desember 2026
 };
 
 export function normalizeRaportHeader(value?: Partial<RaportHeader> | null): RaportHeader {
   return {
     ...DEFAULT_RAPORT_HEADER,
     ...(value && typeof value === "object" ? value : {}),
+    city: value?.city?.trim() || DEFAULT_RAPORT_HEADER.city,
+    fixedDate:
+      value?.fixedDate !== undefined
+        ? value.fixedDate
+        : DEFAULT_RAPORT_HEADER.fixedDate,
   };
 }
 

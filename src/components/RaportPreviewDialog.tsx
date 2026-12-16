@@ -183,8 +183,8 @@ export default function RaportPreviewDialog({
 
   const finalCatatan = catatan.trim() || generatedCatatan;
 
-  const [tanggal, setTanggal] = useState<string>(
-    ujian?.tanggal || new Date().toISOString().split("T")[0]
+  const [tanggal, setTanggal] = useState(
+    header.fixedDate || activeUjian?.tanggal || new Date().toISOString().slice(0, 10)
   );
 
   useEffect(() => {
@@ -287,7 +287,9 @@ export default function RaportPreviewDialog({
       .then(([globalHeader, globalTableLayouts]) => {
         if (!alive) return;
         setHeader(globalHeader);
-        setTableLayouts(globalTableLayouts);
+        if (globalHeader.fixedDate) {
+          setTanggal(globalHeader.fixedDate);
+        }
       })
       .catch((error) => console.error("Gagal memuat pengaturan rapor global:", error));
 

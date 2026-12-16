@@ -1094,7 +1094,7 @@ function drawSignatures(
       line: true,
     },
     {
-      title1: `${header.city}, ${fmtTanggal(header.fixedDate?.trim() ? header.fixedDate : data.tanggal)}`,
+      title1: `${header.city}, ${fmtTanggal(data.tanggal || header.fixedDate?.trim() || "")}`,
       title2: `${header.headmasterTitle},`,
       name: header.headmaster,
       sub: `NIP: ${header.nip}`,

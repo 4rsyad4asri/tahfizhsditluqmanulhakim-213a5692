@@ -25,6 +25,7 @@ import {
   RefreshCw,
   ExternalLink,
   Copy,
+  CalendarCheck,
 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -58,7 +59,20 @@ import {
   type RaportVisualLayout,
 } from "@/utils/pdfAssetsLayout";
 import { resolveRaportSignatureAssets } from "@/utils/officialSignatures";
-import { DEFAULT_RAPORT_HEADER, loadGlobalRaportHeader } from "@/utils/raportSettings";
+import {
+  DEFAULT_RAPORT_HEADER,
+  RAPORT_PERIOD_DATES_SETTINGS_ID,
+  formatIndonesianRaportDate,
+  isIsoDateString,
+  loadActiveRaportPeriod,
+  loadGlobalRaportHeader,
+  loadGlobalRaportPeriodDates,
+  normalizeRaportPeriodDates,
+  resolveRaportDateForExam,
+  saveGlobalRaportPeriodDate,
+  type ActiveRaportPeriod,
+  type RaportPeriodDatesMap,
+} from "@/utils/raportSettings";
 import {
   getDefaultRaportTableLayout,
   loadGlobalRaportTableLayoutSettings,
@@ -155,7 +169,11 @@ export default function RaportPreviewDialog({
   const [previewBlob, setPreviewBlob] = useState<Blob | null>(null);
   const [loadingPreview, setLoadingPreview] = useState(false);
   const [localUjian, setLocalUjian] = useState<any | null>(ujian);
+  const [periodDates, setPeriodDates] = useState<RaportPeriodDatesMap>({});
+  const [activePeriod, setActivePeriod] = useState<ActiveRaportPeriod | null>(null);
+  const [savingPeriodDate, setSavingPeriodDate] = useState(false);
   const previewSeqRef = useRef(0);
+  const manualTanggalEditedRef = useRef(false);
   const activeUjian = localUjian || ujian;
   const activeMode = (activeUjian?.mode || "Tahfizh") as RaportMode;
   const academicPeriod =
@@ -183,12 +201,13 @@ export default function RaportPreviewDialog({
 
   const finalCatatan = catatan.trim() || generatedCatatan;
 
-  const [tanggal, setTanggal] = useState(
-    header.fixedDate || activeUjian?.tanggal || new Date().toISOString().slice(0, 10)
+  const [tanggal, setTanggal] = useState<string>(
+    ujian?.tanggal || new Date().toISOString().split("T")[0]
   );
 
   useEffect(() => {
     setLocalUjian(ujian);
+    manualTanggalEditedRef.current = false;
   }, [ujian]);
 
   useEffect(() => {
@@ -248,6 +267,19 @@ export default function RaportPreviewDialog({
         },
       );
     }
+    channel = channel.on(
+      "postgres_changes",
+      {
+        event: "*",
+        schema: "public",
+        table: "app_settings",
+        filter: `id=eq.${RAPORT_PERIOD_DATES_SETTINGS_ID}`,
+      },
+      (payload) => {
+        const value = (payload.new as { value?: unknown } | null)?.value;
+        setPeriodDates(normalizeRaportPeriodDates(value));
+      },
+    );
     channel.subscribe();
 
     return () => {
@@ -277,20 +309,24 @@ export default function RaportPreviewDialog({
   }, [assets, opts]);
 
   useEffect(() => {
-    if (!open) return;
+    if (!open) {
+      manualTanggalEditedRef.current = false;
+      return;
+    }
     let alive = true;
 
     Promise.all([
       loadGlobalRaportHeader(),
       loadGlobalRaportTableLayoutSettings(),
+      loadGlobalRaportPeriodDates().catch(() => ({} as RaportPeriodDatesMap)),
+      loadActiveRaportPeriod().catch(() => null),
     ])
-      .then(([globalHeader, globalTableLayouts]) => {
+      .then(([globalHeader, globalTableLayouts, globalPeriodDates, currentActivePeriod]) => {
         if (!alive) return;
         setHeader(globalHeader);
-        setTableLayouts(globalTableLayouts); // <-- tambahkan baris ini kembali
-        if (globalHeader.fixedDate) {
-          setTanggal(globalHeader.fixedDate);
-        }
+        setTableLayouts(globalTableLayouts);
+        setPeriodDates(globalPeriodDates);
+        setActivePeriod(currentActivePeriod);
       })
       .catch((error) => console.error("Gagal memuat pengaturan rapor global:", error));
 
@@ -308,10 +344,18 @@ export default function RaportPreviewDialog({
           ? activeUjian?.nilai_aspek?.catatanGuru ?? ""
           : ""
       );
-
-      setTanggal(header.fixedDate?.trim() || activeUjian?.tanggal || new Date().toISOString().split("T")[0]);
     }
   }, [open, activeUjian]);
+
+  useEffect(() => {
+    if (!open || manualTanggalEditedRef.current) return;
+    setTanggal(resolveRaportDateForExam(activeUjian, periodDates, undefined, header.fixedDate));
+  }, [open, activeUjian, periodDates, header.fixedDate]);
+
+  useEffect(() => {
+    if (!open || manualTanggalEditedRef.current) return;
+    setTanggal(resolveRaportDateForExam(activeUjian, periodDates));
+  }, [open, activeUjian, periodDates]);
 
   useEffect(() => {
     if (!open) return;
@@ -666,6 +710,37 @@ export default function RaportPreviewDialog({
     setTableLayoutDraft(reset);
   };
 
+  const savedActivePeriodDate = activePeriod
+    ? periodDates[activePeriod.academicSemesterId]?.date
+    : undefined;
+
+  const handleSavePeriodDate = async () => {
+    if (!isAdmin) return;
+    if (!activePeriod) {
+      toast.error("Belum ada periode tahun ajaran & semester aktif.");
+      return;
+    }
+    if (!isIsoDateString(tanggal)) {
+      toast.error("Pilih tanggal raport yang valid terlebih dahulu.");
+      return;
+    }
+
+    setSavingPeriodDate(true);
+    try {
+      const updatedMap = await saveGlobalRaportPeriodDate(activePeriod, tanggal);
+      manualTanggalEditedRef.current = false;
+      setPeriodDates(updatedMap);
+      toast.success(
+        `Tanggal raport ${formatIndonesianRaportDate(tanggal)} disimpan & diterapkan untuk ${activePeriod.label}`,
+      );
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : "Terjadi kesalahan";
+      toast.error(`Gagal menyimpan tanggal periode: ${message}`);
+    } finally {
+      setSavingPeriodDate(false);
+    }
+  };
+
   if (!activeUjian) return null;
 
   return (
@@ -898,13 +973,65 @@ export default function RaportPreviewDialog({
                 />
               </div>
 
-              <div className="space-y-1">
+              <div className={isAdmin ? "space-y-2 md:col-span-2" : "space-y-1"}>
                 <Label className="text-xs">Tanggal Raport</Label>
-                <Input
-                  type="date"
-                  value={tanggal}
-                  onChange={(e) => setTanggal(e.target.value)}
-                />
+                <div className={isAdmin ? "flex flex-col sm:flex-row sm:items-center gap-2" : undefined}>
+                  <Input
+                    type="date"
+                    value={tanggal}
+                    className={isAdmin ? "sm:w-52" : undefined}
+                    onChange={(e) => {
+                      manualTanggalEditedRef.current = true;
+                      setTanggal(e.target.value);
+                    }}
+                  />
+                  {isAdmin && (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="default"
+                      onClick={() => void handleSavePeriodDate()}
+                      disabled={savingPeriodDate || !activePeriod || !isIsoDateString(tanggal)}
+                      className="sm:w-auto"
+                    >
+                      {savingPeriodDate ? (
+                        <Loader2 className="w-4 h-4 mr-1.5 animate-spin" />
+                      ) : (
+                        <CalendarCheck className="w-4 h-4 mr-1.5" />
+                      )}
+                      {savingPeriodDate ? "Menyimpan..." : "Simpan & Terapkan ke Periode Ini"}
+                    </Button>
+                  )}
+                </div>
+                {isAdmin && (
+                  <div className="rounded-md border border-border/70 bg-background/80 px-2.5 py-2 text-xs text-muted-foreground space-y-1">
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                      <span>
+                        Periode Aktif:{" "}
+                        <strong className="text-foreground">
+                          {activePeriod ? activePeriod.label : "Belum ada semester aktif"}
+                        </strong>
+                      </span>
+                      {savedActivePeriodDate && (
+                        <span>
+                          • Titimangsa resmi tersimpan:{" "}
+                          <strong className="text-emerald-700 dark:text-emerald-400">
+                            {formatIndonesianRaportDate(savedActivePeriodDate)}
+                          </strong>
+                        </span>
+                      )}
+                    </div>
+                    {activePeriod &&
+                      activeUjian?.academic_semester_id &&
+                      activeUjian.academic_semester_id !== activePeriod.academicSemesterId && (
+                        <p className="text-[11px] text-amber-700 dark:text-amber-400">
+                          Ujian yang sedang dibuka berasal dari periode{" "}
+                          {academicPeriod || "sebelumnya"}. Tombol di atas akan menyimpan titimangsa
+                          resmi untuk periode aktif ({activePeriod.label}).
+                        </p>
+                      )}
+                  </div>
+                )}
               </div>
 
               <div className="space-y-1 md:col-span-2">

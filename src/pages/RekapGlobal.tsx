@@ -551,7 +551,7 @@ export default function RekapGlobal() {
     combinedPdfCancelRef.current = false;
     setCombinedPdfProgress({ current: 0, total: filtered.length, failed: 0, message: "Menyiapkan pengaturan raport..." });
     try {
-      const { header, assets, opts } = await loadRaportSettings();
+      const { header, assets, opts, periodDates } = await loadRaportSettings();
       const mergedPdf = await PDFDocument.create();
       const failed: BulkFailedItem[] = [];
       let successCount = 0;
@@ -579,7 +579,9 @@ export default function RekapGlobal() {
             row.assessorName,
             undefined,
             row.nis,
-            row.nisn
+            row.nisn,
+            periodDates,
+            header.fixedDate
           );
           const effectiveOpts = await buildEffectiveOpts(opts, raportData, row.ujian);
           const resolvedAssets = await resolveRaportSignatureAssets(row.ujian?.assessed_by, assets);
@@ -659,7 +661,7 @@ export default function RekapGlobal() {
   const handleDownloadOne = async (r: Row) => {
     setDownloadingId(r.ujianId);
     try {
-      const { header, assets, opts } = await loadRaportSettings();
+      const { header, assets, opts, periodDates } = await loadRaportSettings();
       const data = buildRaportData(
         r.ujian,
         r.studentName,
@@ -667,7 +669,9 @@ export default function RekapGlobal() {
         r.assessorName,
         undefined,
         r.nis,
-        r.nisn
+        r.nisn,
+        periodDates,
+        header.fixedDate
       );
       const eff = await buildEffectiveOpts(opts, data, r.ujian);
       const resolvedAssets = await resolveRaportSignatureAssets(r.ujian?.assessed_by, assets);
@@ -700,7 +704,7 @@ export default function RekapGlobal() {
       if (!confirm(`Anda akan mengunduh ${rows.length} raport sekaligus. Lanjutkan?`)) return;
     }
 
-    const { header, assets, opts } = await loadRaportSettings();
+    const { header, assets, opts, periodDates } = await loadRaportSettings();
     const zip = new JSZip();
     const failed: BulkFailedItem[] = [];
     const totalBatches = Math.ceil(rows.length / BULK_BATCH_SIZE);
@@ -755,7 +759,9 @@ export default function RekapGlobal() {
               r.assessorName,
               undefined,
               r.nis,
-              r.nisn
+              r.nisn,
+              periodDates,
+              header.fixedDate
             );
             const eff = await buildEffectiveOpts(opts, data, r.ujian);
             const resolvedAssets = await resolveRaportSignatureAssets(r.ujian?.assessed_by, assets);

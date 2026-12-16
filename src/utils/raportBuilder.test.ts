@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { buildRaportData } from "@/utils/raportBuilder";
-import { normalizeRaportHeader } from "@/utils/raportSettings";
+import {
+  normalizeRaportHeader,
+  normalizeRaportPeriodDates,
+  resolveRaportDateForExam,
+} from "@/utils/raportSettings";
 
 describe("raportBuilder", () => {
   it("ignores old Tahfizh auto-fail metadata for legacy raport data", () => {
@@ -40,11 +44,11 @@ describe("raportBuilder", () => {
     expect(data.className).toBe("V D");
   });
 
-  it("uses the Sunggal identity defaults and accepts admin overrides", () => {
+  it("uses the Sei Mencirim identity defaults and accepts admin overrides", () => {
     const defaults = normalizeRaportHeader();
     const overridden = normalizeRaportHeader({ headmaster: "Kepala Sekolah Baru" });
 
-    expect(defaults.city).toBe("Sunggal");
+    expect(defaults.city).toBe("Sei Mencirim");
     expect(defaults.address).toContain("Jl. Jati No.4");
     expect(overridden.headmaster).toBe("Kepala Sekolah Baru");
   });
@@ -71,5 +75,85 @@ describe("raportBuilder", () => {
     expect(data.nilaiAkhir).toBe(89);
     expect(data.status).toBe("Lulus");
     expect(data.grade).toBe("B+");
+  });
+
+  it("normalizes and resolves official period raport dates across all exam modes", () => {
+    const periodDates = normalizeRaportPeriodDates({
+      datesBySemesterId: {
+        "sem-2026-ganjil": {
+          date: "2026-12-19",
+          academicSemesterId: "sem-2026-ganjil",
+          periodLabel: "2026/2027 · Semester Ganjil",
+        },
+        "sem-invalid": {
+          date: "invalid-date",
+        },
+      },
+    });
+
+    expect(Object.keys(periodDates)).toEqual(["sem-2026-ganjil"]);
+
+    const modes = ["Tahfizh", "Tahsin Dasar", "Tahsin Lanjutan"] as const;
+    for (const mode of modes) {
+      const data = buildRaportData(
+        {
+          id: `ujian-${mode}`,
+          mode,
+          nilai_akhir: 92,
+          status: "Lulus",
+          grade: "A",
+          tanggal: "2026-12-10",
+          academic_semester_id: "sem-2026-ganjil",
+          nilai_aspek: mode === "Tahfizh" ? { surahEntries: [] } : { entries: [] },
+        },
+        "Siswa Uji",
+        "Kelas 3A",
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        periodDates
+      );
+      expect(data.tanggal).toBe("2026-12-19");
+    }
+
+    const otherPeriodData = buildRaportData(
+      {
+        id: "ujian-lama",
+        mode: "Tahfizh",
+        nilai_akhir: 90,
+        status: "Lulus",
+        grade: "A",
+        tanggal: "2026-06-20",
+        academic_semester_id: "sem-2025-genap",
+        nilai_aspek: { surahEntries: [] },
+      },
+      "Siswa Lama",
+      "Kelas 3A",
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      periodDates
+    );
+    expect(otherPeriodData.tanggal).toBe("2026-06-20");
+
+    expect(
+      resolveRaportDateForExam(
+        { academic_semester_id: "sem-2026-ganjil", tanggal: "2026-12-10" },
+        periodDates,
+        undefined,
+        "2026-12-25"
+      )
+    ).toBe("2026-12-19");
+
+    expect(
+      resolveRaportDateForExam(
+        { academic_semester_id: "sem-other", tanggal: "2026-12-10" },
+        periodDates,
+        undefined,
+        "2026-12-25"
+      )
+    ).toBe("2026-12-25");
   });
 });

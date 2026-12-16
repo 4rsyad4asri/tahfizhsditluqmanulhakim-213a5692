@@ -24,7 +24,13 @@ import {
   loadRaportVisualLayout,
   syncGlobalRaportSignatureLayout,
 } from "@/utils/pdfAssetsLayout";
-import { DEFAULT_RAPORT_HEADER, loadGlobalRaportHeader } from "@/utils/raportSettings";
+import {
+  DEFAULT_RAPORT_HEADER,
+  loadGlobalRaportHeader,
+  loadGlobalRaportPeriodDates,
+  resolveRaportDateForExam,
+  type RaportPeriodDatesMap,
+} from "@/utils/raportSettings";
 import { loadGlobalRaportTableLayoutSettings } from "@/utils/raportTableLayout";
 import { resolveExamClassName } from "@/utils/examSnapshot";
 
@@ -43,12 +49,14 @@ export interface RaportSettings {
   header: RaportHeader;
   assets: RaportAssets;
   opts: RaportPdfOptions;
+  periodDates: RaportPeriodDatesMap;
 }
 
 export async function loadRaportSettings(): Promise<RaportSettings> {
-  const [header, tableLayouts] = await Promise.all([
+  const [header, tableLayouts, periodDates] = await Promise.all([
     loadGlobalRaportHeader(),
     loadGlobalRaportTableLayoutSettings(),
+    loadGlobalRaportPeriodDates().catch(() => ({} as RaportPeriodDatesMap)),
     syncGlobalRaportSignatureLayout().catch(() => false),
   ]);
   let assets: RaportAssets = {};
@@ -62,7 +70,7 @@ export async function loadRaportSettings(): Promise<RaportSettings> {
     }
   } catch {}
   opts.tableLayout = tableLayouts[opts.orientation];
-  return { header, assets, opts };
+  return { header, assets, opts, periodDates };
 }
 
 function getSalahTasydid(entry: any) {
@@ -86,7 +94,9 @@ export function buildRaportData(
   assessorName?: string,
   tanggalOverride?: string,
   nis?: string | null,
-  nisn?: string | null
+  nisn?: string | null,
+  periodDates?: RaportPeriodDatesMap | null,
+  globalFixedDate?: string | null
 ): RaportData {
   const aspek = ujian?.nilai_aspek || {};
   const normalizedEntries = (aspek.entries || []).map(normalizeTahsinEntry);
@@ -151,7 +161,7 @@ export function buildRaportData(
       (ujian?.academic_years?.name && ujian?.academic_semesters
         ? `${ujian.academic_years.name} · Semester ${ujian.academic_semesters.name}`
         : ujian?.academic_years?.name || undefined),
-    tanggal: tanggalOverride || ujian?.tanggal || new Date().toISOString().split("T")[0],
+    tanggal: tanggalOverride || resolveRaportDateForExam(ujian, periodDates, undefined, globalFixedDate),
     nilaiAkhir: effectiveNilaiAkhir,
     status: normalizedTahfizh?.status ?? ujian?.status ?? "-",
     grade: normalizedTahfizh?.grade ?? ujian?.grade ?? grading.grade,

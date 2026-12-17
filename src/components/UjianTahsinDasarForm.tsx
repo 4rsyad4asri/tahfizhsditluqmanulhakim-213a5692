@@ -67,7 +67,7 @@ export default function UjianTahsinDasarForm({
   const [catatanGuru, setCatatanGuru] = useState("");
 
   const now = new Date();
-  const [tanggal, setTanggal] = useState(now.toISOString().split("T")[0]);
+  const todayString = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
   const [waktu, setWaktu] = useState(now.toTimeString().slice(0, 5));
 
   // Ambil pengaturan default kelancaran sistem dari database
@@ -181,7 +181,7 @@ export default function UjianTahsinDasarForm({
       config,
       catatan_guru: catatanGuru,
       ...result,
-      tanggal,
+      tanggal: isAdmin ? tanggal : todayString,
       waktu,
     });
   };
@@ -201,18 +201,30 @@ export default function UjianTahsinDasarForm({
         Ujian Tahsin Dasar - EBTA Iqra 1-6
       </h4>
 
-      <div className="grid grid-cols-2 gap-3">
-        <div>
-          <label className="flex items-center gap-1 text-xs font-medium text-muted-foreground mb-1">
-            <Calendar className="w-3.5 h-3.5" /> Tanggal Ujian
-          </label>
-          <input
-            type="date"
-            value={tanggal}
-            onChange={(e) => setTanggal(e.target.value)}
-            className="w-full px-3 py-2 rounded-md border border-input bg-background text-foreground text-sm focus:outline-none focus:ring-2 focus:ring-ring"
-          />
-        </div>
+<div>
+  <label className="flex items-center justify-between text-xs font-medium text-muted-foreground mb-1">
+    <span className="flex items-center gap-1">
+      <Calendar className="w-3.5 h-3.5" /> Tanggal Ujian
+    </span>
+    {!isAdmin && (
+      <span className="text-[10px] text-muted-foreground font-normal">
+        (Otomatis Hari Ini)
+      </span>
+    )}
+  </label>
+  <input
+    type="date"
+    value={tanggal}
+    disabled={!isAdmin}
+    onChange={(e) => setTanggal(e.target.value)}
+    className={`w-full px-3 py-2 rounded-md border border-input text-sm focus:outline-none focus:ring-2 focus:ring-ring ${
+      !isAdmin
+        ? "bg-muted text-muted-foreground cursor-not-allowed opacity-80"
+        : "bg-background text-foreground"
+    }`}
+  />
+</div>
+
 
         <div>
           <label className="flex items-center gap-1 text-xs font-medium text-muted-foreground mb-1">

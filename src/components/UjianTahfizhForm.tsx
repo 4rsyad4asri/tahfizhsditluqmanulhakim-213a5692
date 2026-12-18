@@ -406,8 +406,8 @@ export default function UjianTahfizhForm({
   };
 
   const handleSubmit = (publish: boolean) => {
-    const finalAssessments = isCertificate ? assessments : normalizeAssessmentsForJuz(assessments, activeJuz);
-    if (!isCertificate) setAssessments(finalAssessments);
+    // Pertahankan teks manual dan pilihan surat guru tanpa ditimpa paksa
+    const finalAssessments = assessments;
 
     const errors = finalAssessments
       .map((item, index) => ({ index, error: validateRow(item) }))
@@ -932,10 +932,15 @@ function TahfizhAssessmentInput({
   const topSuggestion = surahSuggestions[0]?.item;
   const commitBestSurahMatch = () => {
     if (!regularMode || !assessment.surah?.trim()) return;
-    const match = findBestSurahMatch(assessment.juz, assessment.surah);
-    if (!match || match.score < 25) return;
+    const raw = assessment.surah.trim();
+    // Jika guru mengetik manual teks khusus (ada ayat, kurung, dsb), pertahankan teks manualnya
+    if (raw.includes("(") || raw.includes("ayat") || raw.includes("-")) return;
+    const match = findBestSurahMatch(assessment.juz, raw);
+    if (!match || match.score < 30) return;
     onUpdate(index, "surah", match.item.name);
-    onUpdate(index, "ayatRange", match.item.ayatRange || "");
+    if (!assessment.ayatRange) {
+      onUpdate(index, "ayatRange", match.item.ayatRange || "");
+    }
   };
 
   return (

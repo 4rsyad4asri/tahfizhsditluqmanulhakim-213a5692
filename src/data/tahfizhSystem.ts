@@ -435,13 +435,13 @@ export function normalizeTahfizhAssessment(
       ? rawSurahValue
       : fallback.surah ?? ""
   );
-  const groupedJuz30Label = juz === 30 ? getJuz30GroupLabel(rawSurah) : undefined;
   const ayatAwal = raw.ayatAwal ?? raw.ayat_awal ?? raw.ayat_mulai ?? fallback.ayatAwal;
   const ayatAkhir = raw.ayatAkhir ?? raw.ayat_akhir ?? fallback.ayatAkhir;
   const hasManualAyatRange = hasAyatValue(ayatAwal) || hasAyatValue(ayatAkhir);
 
   return {
-    surah: groupedJuz30Label || rawSurah.replace(/\s+s\.d\s+/gi, " - "),
+    // Selalu prioritaskan teks asli dari guru, jangan dipaksa jadi nama grup
+    surah: rawSurah.replace(/\s+s\.d\s+/gi, " - "),
     juz,
     ayatAwal: ayatAwal as number | string | undefined,
     ayatAkhir: ayatAkhir as number | string | undefined,
@@ -801,15 +801,19 @@ export function normalizeTahfizhPayload(
       : Array.isArray(incomingAspek.surahEntries) && incomingAspek.surahEntries.length > 0
         ? incomingAspek.surahEntries
         : existingEntries;
-  const assessments = aggregateTahfizhAssessmentsForDisplay(
-    incomingEntries.map((entry, index) =>
-      normalizeTahfizhAssessment(entry, existingEntries[index])
-    )
-  );
   const tahfizhMode =
     input.tahfizhMode ||
     (mergedAspek.tahfizhMode as TahfizhExamMode | undefined) ||
     "Reguler";
+
+  const normalizedEntries = incomingEntries.map((entry, index) =>
+    normalizeTahfizhAssessment(entry, existingEntries[index])
+  );
+
+  const assessments =
+    tahfizhMode === "Sertifikat"
+      ? aggregateTahfizhAssessmentsForDisplay(normalizedEntries)
+      : normalizedEntries;
   const config = normalizeTahfizhPenaltyConfig(input.config ?? mergedAspek.config);
   const manualStopReason =
     input.manualStopReason ??

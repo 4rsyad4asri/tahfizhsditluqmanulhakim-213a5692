@@ -202,10 +202,12 @@ export default function EditUjianDialog({
         : ""
     );
 
+    const currentMode = currentAspek.tahfizhMode || "Reguler";
+    const rawEntries = Array.isArray(currentAspek.surahEntries) ? currentAspek.surahEntries : [];
     setTahfizhEntries(
-      Array.isArray(currentAspek.surahEntries)
-        ? aggregateTahfizhAssessmentsForDisplay(currentAspek.surahEntries)
-        : []
+      currentMode === "Sertifikat"
+        ? aggregateTahfizhAssessmentsForDisplay(rawEntries)
+        : rawEntries
     );
     setTahfizhConfig(getTahfizhPenaltyConfig(currentAspek.config));
     setTahfizhMode(currentAspek.tahfizhMode || "Reguler");
@@ -422,9 +424,14 @@ export default function EditUjianDialog({
     let nilai_aspek: any;
 
     if (mode === "Tahfizh") {
+      const finalSurahEntries =
+        tahfizhMode === "Sertifikat"
+          ? aggregateTahfizhAssessmentsForDisplay(tahfizhEntries)
+          : tahfizhEntries;
+
       nilai_aspek = {
         ...aspek,
-        surahEntries: aggregateTahfizhAssessmentsForDisplay(tahfizhEntries).map(toLegacyTahfizhEntry),
+        surahEntries: finalSurahEntries.map(toLegacyTahfizhEntry),
         config: tahfizhConfig,
         tahfizhMode,
         manualStopReason,

@@ -170,6 +170,8 @@ export function buildRaportData(
     verificationToken,
     tahfizhMode,
     tahfizhReportType,
+    rentangHafalan: aspek.rentangHafalan,
+    totalSurahHafalan: aspek.totalSurahHafalan,
     tahfizhConfig: aspek.config,
     tahfizhEntries:
       rawTahfizhEntries.length > 0

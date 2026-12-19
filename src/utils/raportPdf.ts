@@ -157,19 +157,41 @@ function getTahfizhAyatLabel(entry: any) {
 function getTahfizhSummaryRows(data: RaportData) {
   const entries = aggregateTahfizhAssessmentsForDisplay(data.tahfizhEntries || []);
   const summaries = calculateTahfizhSummary(entries, getTahfizhPenaltyConfig(data.tahfizhConfig));
-  const ayatByJuz = new Map<number, string>();
 
-  entries.forEach((entry) => {
-    const ayat = getTahfizhAyatLabel(entry);
-    if (ayat === "-") return;
-    const current = ayatByJuz.get(entry.juz);
-    ayatByJuz.set(entry.juz, current ? `${current}; ${ayat}` : ayat);
+  // Ambil surah pertama dan surah terakhir untuk tiap Juz berdasarkan urutan soal
+  const surahRangeByJuz = new Map<number, string>();
+  const rawEntries = (data.tahfizhEntries || []).map(normalizeTahfizhAssessment);
+  const entriesByJuz = new Map<number, typeof rawEntries>();
+
+  rawEntries.forEach((entry) => {
+    const juz = Number(entry.juz || 30);
+    if (!entriesByJuz.has(juz)) {
+      entriesByJuz.set(juz, []);
+    }
+    entriesByJuz.get(juz)!.push(entry);
+  });
+
+  entriesByJuz.forEach((juzEntries, juz) => {
+    if (juzEntries.length === 0) return;
+    const firstSurah = (juzEntries[0].surah || "").trim();
+    const lastSurah = (juzEntries[juzEntries.length - 1].surah || "").trim();
+
+    if (firstSurah && lastSurah) {
+      surahRangeByJuz.set(
+        juz,
+        firstSurah.toLowerCase() === lastSurah.toLowerCase()
+          ? firstSurah
+          : `${firstSurah} - ${lastSurah}`
+      );
+    } else {
+      surahRangeByJuz.set(juz, firstSurah || lastSurah || "-");
+    }
   });
 
   const isCertificate = data.tahfizhMode === "Sertifikat";
   const head = isCertificate
     ? [["No", "Juz Diujikan", "Kelancaran Rata-rata", "Total Lahn Jali", "Total Lahn Khofi", "Total Waqaf", "Total Salah Sambung", "Nilai Juz"]]
-    : [["No", "Juz Diujikan", "Ayat", "Kelancaran Rata-rata", "Total Lahn Jali", "Total Lahn Khofi", "Total Waqaf", "Total Salah Sambung", "Nilai Juz"]];
+    : [["No", "Juz Diujikan", "Rentang Surah", "Kelancaran Rata-rata", "Total Lahn Jali", "Total Lahn Khofi", "Total Waqaf", "Total Salah Sambung", "Nilai Juz"]];
 
   const body: RowInput[] = summaries.map((summary, index) => {
     const base = [
@@ -188,7 +210,7 @@ function getTahfizhSummaryRows(data: RaportData) {
     return [
       String(index + 1),
       `Juz ${summary.juz}`,
-      ayatByJuz.get(summary.juz) || "-",
+      surahRangeByJuz.get(summary.juz) || "-",
       String(summary.rataKelancaran),
       String(summary.totalLahnJali),
       String(summary.totalLahnKhofi),

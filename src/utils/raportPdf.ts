@@ -626,22 +626,24 @@ function drawDetail(
     right: tableLayout.cellPaddingX,
   };
 
-const isCert = data.tahfizhMode === "Sertifikat";
-const title = isCert
-  ? "RINGKASAN UJIAN TAHFIZH SERTIFIKAT PER JUZ"
-  : "RINGKASAN UJIAN TAHFIZH REGULER PER JUZ";
+  if (data.mode === "Tahfizh" && data.tahfizhEntries) {
+    if (data.tahfizhReportType === "summary") {
+      const isCert = data.tahfizhMode === "Sertifikat";
+      const title = isCert
+        ? "RINGKASAN UJIAN TAHFIZH SERTIFIKAT PER JUZ"
+        : "RINGKASAN UJIAN TAHFIZH REGULER PER JUZ";
 
-const rentang = data.rentangHafalan || (isCert ? "An-Naba' - An-Nas" : "");
-const total = data.totalSurahHafalan || (isCert ? "37" : "");
-const info = [rentang ? `Rentang: ${rentang}` : "", total ? `Total: ${total} Surah` : ""].filter(Boolean).join("  |  ");
+      const rentang = data.rentangHafalan || (isCert ? "An-Naba' - An-Nas" : "");
+      const total = data.totalSurahHafalan || (isCert ? "37" : "");
+      const info = [rentang ? `Rentang: ${rentang}` : "", total ? `Total: ${total} Surah` : ""].filter(Boolean).join("  |  ");
 
-y = sectionTitle(
-  doc,
-  info ? `${title} (${info})` : title,
-  tableLayout.tableMarginLeft,
-  y,
-  tableLayout,
-) || y;
+      y = sectionTitle(
+        doc,
+        info ? `${title} (${info})` : title,
+        tableLayout.tableMarginLeft,
+        y,
+        tableLayout,
+      ) || y;
 
       const { head, body } = getTahfizhSummaryRows(data);
 

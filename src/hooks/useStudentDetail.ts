@@ -207,6 +207,8 @@ export function useAddTahfizhUjian() {
       manual_stop_reason?: string;
       auto_fail_log?: string;
       auto_fail_config?: TahfizhAutoFailConfig;
+      rentangHafalan?: string;
+      totalSurahHafalan?: string | number;
     }) => {
       const tahfizhMode = data.tahfizh_mode || "Sertifikat";
       const normalized = normalizeTahfizhPayload({
@@ -219,6 +221,8 @@ export function useAddTahfizhUjian() {
           catatanGuru: data.catatan_guru,
           catatanMode: data.catatan_guru?.trim() ? "manual" : "auto",
           documentStatus: data.document_status || "Draft",
+          rentangHafalan: data.rentangHafalan,
+          totalSurahHafalan: data.totalSurahHafalan,
         },
       });
       if (!normalized.assessments.length) {

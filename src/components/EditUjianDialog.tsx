@@ -160,7 +160,12 @@ export default function EditUjianDialog({
   const [manualStopReason, setManualStopReason] = useState<string>(
     aspek.manualStopReason || ""
   );
-
+  const [rentangHafalan, setRentangHafalan] = useState<string>(
+    aspek.rentangHafalan || ""
+  );
+  const [totalSurahHafalan, setTotalSurahHafalan] = useState<string | number>(
+    aspek.totalSurahHafalan || ""
+  );
   const [dasarEntries, setDasarEntries] = useState<TahsinDasarEntry[]>(
     (aspek.entries || []).map(normalizeTahsinEntry)
   );
@@ -212,6 +217,8 @@ export default function EditUjianDialog({
     setTahfizhConfig(getTahfizhPenaltyConfig(currentAspek.config));
     setTahfizhMode(currentAspek.tahfizhMode || "Reguler");
     setManualStopReason(currentAspek.manualStopReason || "");
+    setRentangHafalan(currentAspek.rentangHafalan || "");
+    setTotalSurahHafalan(currentAspek.totalSurahHafalan || "");
     setDasarEntries(normalizedEntries);
     setDasarConfig(currentAspek.config || DEFAULT_TAHSIN_CONFIG);
     setLanjutanEntries(normalizedEntries);
@@ -431,6 +438,8 @@ export default function EditUjianDialog({
 
       nilai_aspek = {
         ...aspek,
+        rentangHafalan,
+        totalSurahHafalan,
         surahEntries: finalSurahEntries.map(toLegacyTahfizhEntry),
         config: tahfizhConfig,
         tahfizhMode,
@@ -520,6 +529,33 @@ export default function EditUjianDialog({
 
           {mode === "Tahfizh" && (
             <div className="space-y-4">
+              <div className="grid grid-cols-1 gap-3 rounded-xl border border-border bg-card p-3 shadow-sm sm:grid-cols-2">
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-foreground">
+                    Rentang Hafalan Surah
+                  </label>
+                  <input
+                    type="text"
+                    value={rentangHafalan}
+                    onChange={(e) => setRentangHafalan(e.target.value)}
+                    placeholder="Contoh: Al-A'la - An-Nas"
+                    className="w-full rounded-lg border border-input bg-background px-3 py-2 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary/20"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-foreground">
+                    Total Surah Dihafal
+                  </label>
+                  <input
+                    type="text"
+                    value={totalSurahHafalan}
+                    onChange={(e) => setTotalSurahHafalan(e.target.value)}
+                    placeholder="Contoh: 28"
+                    className="w-full rounded-lg border border-input bg-background px-3 py-2 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary/20"
+                  />
+                </div>
+              </div>
+
               <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 p-3">
                 <div className="mb-3 flex flex-col gap-2 md:flex-row md:items-start md:justify-between">
                   <div>

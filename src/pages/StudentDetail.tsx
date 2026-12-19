@@ -109,15 +109,34 @@ function getTahfizhJuzSummaryRows(entries: any[], config: any, tahfizhMode: Tahf
   }));
 
   const summaries = calculateTahfizhSummary(normalizedEntries, getTahfizhPenaltyConfig(config));
-  const ayatByJuz = new Map<number, string>();
+  // Ganti blok ayatByJuz lama dengan pemetaan Rentang Surah per Juz
+  const surahRangeByJuz = new Map<number, string>();
+  const rawEntries = (entries || []).map(normalizeTahfizhAssessment);
+  const entriesByJuz = new Map<number, typeof rawEntries>();
 
-  aggregateTahfizhAssessmentsForDisplay(entries).forEach((entry) => {
-    const juz = Number(getEntryValue(entry, ["juz"]) || 30);
-    const ayat = getTahfizhAyatLabel(entry);
-    if (ayat === "-") return;
+  rawEntries.forEach((entry) => {
+    const juz = Number(entry.juz || 30);
+    if (!entriesByJuz.has(juz)) {
+      entriesByJuz.set(juz, []);
+    }
+    entriesByJuz.get(juz)!.push(entry);
+  });
 
-    const existing = ayatByJuz.get(juz);
-    ayatByJuz.set(juz, existing ? `${existing}; ${ayat}` : ayat);
+  entriesByJuz.forEach((juzEntries, juz) => {
+    if (juzEntries.length === 0) return;
+    const firstSurah = (juzEntries[0].surah || "").trim();
+    const lastSurah = (juzEntries[juzEntries.length - 1].surah || "").trim();
+
+    if (firstSurah && lastSurah) {
+      surahRangeByJuz.set(
+        juz,
+        firstSurah.toLowerCase() === lastSurah.toLowerCase()
+          ? firstSurah
+          : `${firstSurah} - ${lastSurah}`
+      );
+    } else {
+      surahRangeByJuz.set(juz, firstSurah || lastSurah || "-");
+    }
   });
 
   const isCertificate = tahfizhMode === "Sertifikat";
@@ -138,7 +157,7 @@ function getTahfizhJuzSummaryRows(entries: any[], config: any, tahfizhMode: Tahf
     return [
       index + 1,
       `Juz ${summary.juz}`,
-      ayatByJuz.get(summary.juz) || "-",
+      surahRangeByJuz.get(summary.juz) || "-",
       summary.rataKelancaran,
       summary.totalLahnJali,
       summary.totalLahnKhofi,
@@ -147,6 +166,7 @@ function getTahfizhJuzSummaryRows(entries: any[], config: any, tahfizhMode: Tahf
       summary.nilaiJuz,
     ];
   });
+
   const columns = isCertificate
     ? [
         "No",
@@ -161,7 +181,7 @@ function getTahfizhJuzSummaryRows(entries: any[], config: any, tahfizhMode: Tahf
     : [
         "No",
         "Juz Diujikan",
-        "Ayat",
+        "Rentang Surah",
         "Kelancaran Rata-rata",
         "Total Lahn Jali",
         "Total Lahn Khofi",

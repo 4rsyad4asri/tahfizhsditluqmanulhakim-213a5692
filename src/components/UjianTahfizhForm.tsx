@@ -227,6 +227,21 @@ export default function UjianTahfizhForm({
   const [tanggal, setTanggal] = useState(new Date().toISOString().split("T")[0]);
   const [waktu, setWaktu] = useState(new Date().toTimeString().slice(0, 5));
   const [manualStopReason, setManualStopReason] = useState("");
+  const [rentangHafalan, setRentangHafalan] = useState("");
+  const [totalSurahHafalan, setTotalSurahHafalan] = useState("");
+  useEffect(() => {
+  if (isCertificate) {
+    setRentangHafalan("An-Naba' - An-Nas");
+    setTotalSurahHafalan("37");
+  } else if (!rentangHafalan) {
+    const valid = assessments.map((a) => (a.surah || "").trim()).filter(Boolean);
+    if (valid.length > 0) {
+      const first = valid[0];
+      const last = valid[valid.length - 1];
+      setRentangHafalan(first === last ? first : `${first} - ${last}`);
+    }
+  }
+}, [assessments, isCertificate]);
   const [isManualStopped, setIsManualStopped] = useState(false);
   const [juzToAdd, setJuzToAdd] = useState(getInitialJuz(initialAssessments));
   const [activeJuz, setActiveJuz] = useState(getInitialJuz(initialAssessments));
@@ -419,6 +434,8 @@ export default function UjianTahfizhForm({
     }
 
     onSubmit({
+      rentangHafalan,
+      totalSurahHafalan,
       assessments: finalAssessments,
       config: penaltyConfig,
       nilaiAkhir: examResult.nilaiAkhir,

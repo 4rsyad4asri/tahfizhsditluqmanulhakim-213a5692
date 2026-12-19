@@ -658,6 +658,41 @@ export default function UjianTahfizhForm({
           <span>Ujian dihentikan manual. Data akan tersimpan sebagai ujian diulang/gagal.</span>
         </div>
       )}
+      
+      <div className="rounded-2xl border border-border bg-card p-4 shadow-sm">
+        <div className="mb-2">
+          <h5 className="text-sm font-semibold text-foreground">Informasi Hafalan yang Diujikan</h5>
+          <p className="text-xs text-muted-foreground">
+            {isCertificate
+              ? "Mode sertifikat otomatis terkunci untuk Juz 30 (37 Surah)."
+              : "Rentang surah terisi otomatis dari butir soal dan dapat disesuaikan manual oleh guru."}
+          </p>
+        </div>
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div>
+            <label className="text-xs font-medium text-muted-foreground">Rentang Hafalan Surah</label>
+            <input
+              type="text"
+              value={rentangHafalan}
+              onChange={(e) => setRentangHafalan(e.target.value)}
+              placeholder="Contoh: Al-A'la - An-Nas"
+              disabled={isCertificate || isStopped}
+              className="mt-1 w-full rounded-xl border border-input bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 disabled:cursor-not-allowed disabled:opacity-60"
+            />
+          </div>
+          <div>
+            <label className="text-xs font-medium text-muted-foreground">Total Surah Dihafal</label>
+            <input
+              type="text"
+              value={totalSurahHafalan}
+              onChange={(e) => setTotalSurahHafalan(e.target.value)}
+              placeholder="Contoh: 28"
+              disabled={isCertificate || isStopped}
+              className="mt-1 w-full rounded-xl border border-input bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 disabled:cursor-not-allowed disabled:opacity-60"
+            />
+          </div>
+        </div>
+      </div>
 
       <div className="space-y-3">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">

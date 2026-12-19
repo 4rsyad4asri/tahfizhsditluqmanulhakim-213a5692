@@ -804,6 +804,8 @@ const StudentDetail = () => {
                         manual_stop_reason: formData.manualStopReason,
                         auto_fail_log: formData.autoFailLog,
                         auto_fail_config: formData.autoFailConfig,
+                        rentangHafalan: formData.rentangHafalan,  
+                        totalSurahHafalan: formData.totalSurahHafalan,
                       }, {
                         onSuccess: () => {
                           toast.success(formData.documentStatus === "Published" ? "Ujian Tahfizh dipublish dan dikunci" : "Draft Ujian Tahfizh tersimpan");

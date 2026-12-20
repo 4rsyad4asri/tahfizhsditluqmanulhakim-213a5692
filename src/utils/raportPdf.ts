@@ -627,19 +627,26 @@ function drawDetail(
   };
 
   if (data.mode === "Tahfizh" && data.tahfizhEntries) {
+    // 1. Tentukan judul dinamis dan rincian rentang surah
+    const isCert = data.tahfizhMode === "Sertifikat";
+    const title = isCert
+      ? "RINGKASAN UJIAN TAHFIZH SERTIFIKAT PER JUZ"
+      : "RINGKASAN UJIAN TAHFIZH REGULER PER JUZ";
+
+    const rentang = data.rentangHafalan || (isCert ? "An-Naba' - An-Nas" : "");
+    const total = data.totalSurahHafalan || (isCert ? "37" : "");
+    const info = [
+      rentang ? `Rentang Surah : ${rentang}` : "",
+      total ? `Total: ${total} Surah` : "",
+    ].filter(Boolean).join("  |  ");
+
+    const tahfizhSectionTitle = info ? `${title} (${info})` : title;
+
+    // A. Jika Mode Ringkasan (Per Juz)
     if (data.tahfizhReportType === "summary") {
-      const isCert = data.tahfizhMode === "Sertifikat";
-      const title = isCert
-        ? "RINGKASAN UJIAN TAHFIZH SERTIFIKAT PER JUZ"
-        : "RINGKASAN UJIAN TAHFIZH REGULER PER JUZ";
-
-      const rentang = data.rentangHafalan || (isCert ? "An-Naba' - An-Nas" : "");
-      const total = data.totalSurahHafalan || (isCert ? "37" : "");
-      const info = [rentang ? `Rentang: ${rentang}` : "", total ? `Total: ${total} Surah` : ""].filter(Boolean).join("  |  ");
-
       y = sectionTitle(
         doc,
-        info ? `${title} (${info})` : title,
+        tahfizhSectionTitle,
         tableLayout.tableMarginLeft,
         y,
         tableLayout,
@@ -648,28 +655,19 @@ function drawDetail(
       const { head, body } = getTahfizhSummaryRows(data);
 
       autoTable(doc, {
-        startY: y,
-        margin: tableMargin,
         head,
         body,
+        startY: y,
         theme: "grid",
+        margin: tableMargin,
         styles: {
-          font: "helvetica",
-          fontSize: tableLayout.summaryBodyFontSize,
+          fontSize: tableLayout.detailFontSize,
           cellPadding,
-          lineColor: GRAY_LINE,
-          lineWidth: tableLayout.lineWidth,
-          minCellHeight: tableLayout.rowMinCellHeight,
-          halign: "center",
         },
         headStyles: {
-          fillColor: EMERALD,
-          textColor: 255,
+          fillColor: [...EMERALD] as [number, number, number],
+          textColor: [255, 255, 255],
           fontStyle: "bold",
-          fontSize: tableLayout.summaryHeadFontSize,
-        },
-        alternateRowStyles: {
-          fillColor: [247, 254, 250],
         },
         columnStyles: {
           1: { fontStyle: "bold" },
@@ -681,9 +679,10 @@ function drawDetail(
       return y;
     }
 
+    // B. Jika Mode Rincian (Reguler / Tabel Butir Soal)
     y = sectionTitle(
       doc,
-      "DETAIL UJIAN TAHFIZH",
+      tahfizhSectionTitle,
       tableLayout.tableMarginLeft,
       y,
       tableLayout,

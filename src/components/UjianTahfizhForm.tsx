@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from "react";
+import { useMemo, useState, useEffect, type ReactNode } from "react";
 import {
   AlertTriangle,
   ArrowLeft,
@@ -47,6 +47,8 @@ interface UjianTahfizhFormProps {
     tanggal: string;
     waktu: string;
     statusLabel: string;
+    rentangHafalan?: string;
+    totalSurahHafalan?: string | number;
     documentStatus: "Draft" | "Published";
     manualStopReason?: string;
     autoFailLog?: string;
@@ -219,6 +221,9 @@ export default function UjianTahfizhForm({
   onSubmit,
   onCancel,
 }: UjianTahfizhFormProps) {
+  // 1. Definisikan isCertificate paling awal agar siap dibaca oleh state dan useEffect
+  const isCertificate = mode === "Sertifikat";
+
   const [assessments, setAssessments] = useState<TahfizhSurahAssessment[]>(
     initialRows(mode, initialAssessments)
   );
@@ -229,26 +234,28 @@ export default function UjianTahfizhForm({
   const [manualStopReason, setManualStopReason] = useState("");
   const [rentangHafalan, setRentangHafalan] = useState("");
   const [totalSurahHafalan, setTotalSurahHafalan] = useState("");
+
+  // 2. Isi otomatis rentang surah dan total surah
   useEffect(() => {
-  if (isCertificate) {
-    setRentangHafalan("An-Naba' - An-Nas");
-    setTotalSurahHafalan("37");
-  } else if (!rentangHafalan) {
-    const valid = assessments.map((a) => (a.surah || "").trim()).filter(Boolean);
-    if (valid.length > 0) {
-      const first = valid[0];
-      const last = valid[valid.length - 1];
-      setRentangHafalan(first === last ? first : `${first} - ${last}`);
+    if (isCertificate) {
+      setRentangHafalan("An-Naba' - An-Nas");
+      setTotalSurahHafalan("37");
+    } else if (!rentangHafalan) {
+      const valid = assessments.map((a) => (a.surah || "").trim()).filter(Boolean);
+      if (valid.length > 0) {
+        const first = valid[0];
+        const last = valid[valid.length - 1];
+        setRentangHafalan(first === last ? first : `${first} - ${last}`);
+      }
     }
-  }
-}, [assessments, isCertificate]);
+  }, [assessments, isCertificate, rentangHafalan]);
+
   const [isManualStopped, setIsManualStopped] = useState(false);
   const [juzToAdd, setJuzToAdd] = useState(getInitialJuz(initialAssessments));
   const [activeJuz, setActiveJuz] = useState(getInitialJuz(initialAssessments));
   const [manualKelancaranRows, setManualKelancaranRows] = useState<Set<number>>(new Set());
   const [autoFailConfig, setAutoFailConfig] = useState<TahfizhAutoFailConfig>(getStoredAutoFailConfig);
 
-  const isCertificate = mode === "Sertifikat";
   const selectedJuzList = useMemo(() => getSelectedJuzList(assessments), [assessments]);
   const activeJuzList = isCertificate ? selectedJuzList : getRegularJuzOptions(assessments);
   const visibleAssessments = assessments

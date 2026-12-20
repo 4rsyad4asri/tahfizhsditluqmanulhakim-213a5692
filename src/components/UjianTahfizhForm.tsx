@@ -232,23 +232,8 @@ export default function UjianTahfizhForm({
   const [tanggal, setTanggal] = useState(new Date().toISOString().split("T")[0]);
   const [waktu, setWaktu] = useState(new Date().toTimeString().slice(0, 5));
   const [manualStopReason, setManualStopReason] = useState("");
-  const [rentangHafalan, setRentangHafalan] = useState("");
+    const [rentangHafalan, setRentangHafalan] = useState("");
   const [totalSurahHafalan, setTotalSurahHafalan] = useState("");
-
-  // 2. Isi otomatis rentang surah dan total surah
-  useEffect(() => {
-    if (isCertificate) {
-      setRentangHafalan("An-Naba' - An-Nas");
-      setTotalSurahHafalan("37");
-    } else if (!rentangHafalan) {
-      const valid = assessments.map((a) => (a.surah || "").trim()).filter(Boolean);
-      if (valid.length > 0) {
-        const first = valid[0];
-        const last = valid[valid.length - 1];
-        setRentangHafalan(first === last ? first : `${first} - ${last}`);
-      }
-    }
-  }, [assessments, isCertificate, rentangHafalan]);
 
   const [isManualStopped, setIsManualStopped] = useState(false);
   const [juzToAdd, setJuzToAdd] = useState(getInitialJuz(initialAssessments));
@@ -256,7 +241,46 @@ export default function UjianTahfizhForm({
   const [manualKelancaranRows, setManualKelancaranRows] = useState<Set<number>>(new Set());
   const [autoFailConfig, setAutoFailConfig] = useState<TahfizhAutoFailConfig>(getStoredAutoFailConfig);
 
+  // 1. Ambil daftar juz aktif terlebih dahulu
   const selectedJuzList = useMemo(() => getSelectedJuzList(assessments), [assessments]);
+
+  // 2. Isi otomatis rentang surah dan total surah secara cerdas & dinamis
+  useEffect(() => {
+    if (isCertificate) {
+      // Ambil seluruh surah unik berdasarkan juz-juz yang aktif (Juz 30, Juz 29, dsb.)
+      const allSurahsInJuz = selectedJuzList
+        .slice()
+        .sort((a, b) => a - b)
+        .flatMap((juz) => getSurahsForJuz(juz).map((s) => s.name));
+      const uniqueSurahs = Array.from(new Set(allSurahsInJuz));
+
+      if (uniqueSurahs.length > 0) {
+        const first = uniqueSurahs[0];
+        const last = uniqueSurahs[uniqueSurahs.length - 1];
+        setRentangHafalan(first === last ? first : `${first} - ${last}`);
+        setTotalSurahHafalan(String(uniqueSurahs.length));
+      }
+    } else {
+      // Mode Reguler: ambil surah pertama & terakhir dari baris soal
+      const valid = assessments.map((a) => (a.surah || "").trim()).filter(Boolean);
+      if (valid.length > 0) {
+        const first = valid[0];
+        const last = valid[valid.length - 1];
+        setRentangHafalan(first === last ? first : `${first} - ${last}`);
+
+        // Hitung otomatis jumlah surah dari urutan 114 surah Al-Qur'an
+        const all114 = Array.from(
+          new Set(Array.from({ length: 30 }, (_, i) => getSurahsForJuz(i + 1).map((s) => s.name)).flat())
+        );
+        const norm = (s: string) => s.toLowerCase().replace(/[\s\-_'"‘’`]/g, "");
+        const idx1 = all114.findIndex((s) => norm(s) === norm(first));
+        const idx2 = all114.findIndex((s) => norm(s) === norm(last));
+        if (idx1 >= 0 && idx2 >= 0) {
+          setTotalSurahHafalan(String(Math.abs(idx2 - idx1) + 1));
+        }
+      }
+    }
+  }, [assessments, isCertificate, selectedJuzList]);
   const activeJuzList = isCertificate ? selectedJuzList : getRegularJuzOptions(assessments);
   const visibleAssessments = assessments
     .map((assessment, index) => ({ assessment, index }))
@@ -666,13 +690,11 @@ export default function UjianTahfizhForm({
         </div>
       )}
       
-      <div className="rounded-2xl border border-border bg-card p-4 shadow-sm">
+           <div className="rounded-2xl border border-border bg-card p-4 shadow-sm">
         <div className="mb-2">
           <h5 className="text-sm font-semibold text-foreground">Informasi Hafalan yang Diujikan</h5>
           <p className="text-xs text-muted-foreground">
-            {isCertificate
-              ? "Mode sertifikat otomatis terkunci untuk Juz 30 (37 Surah)."
-              : "Rentang surah terisi otomatis dari butir soal dan dapat disesuaikan manual oleh guru."}
+            Rentang dan total surah terisi otomatis sesuai juz atau soal yang aktif, dan tetap dapat diedit manual oleh guru.
           </p>
         </div>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -683,7 +705,7 @@ export default function UjianTahfizhForm({
               value={rentangHafalan}
               onChange={(e) => setRentangHafalan(e.target.value)}
               placeholder="Contoh: Al-A'la - An-Nas"
-              disabled={isCertificate || isStopped}
+              disabled={isStopped}
               className="mt-1 w-full rounded-xl border border-input bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 disabled:cursor-not-allowed disabled:opacity-60"
             />
           </div>
@@ -694,7 +716,7 @@ export default function UjianTahfizhForm({
               value={totalSurahHafalan}
               onChange={(e) => setTotalSurahHafalan(e.target.value)}
               placeholder="Contoh: 28"
-              disabled={isCertificate || isStopped}
+              disabled={isStopped}
               className="mt-1 w-full rounded-xl border border-input bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 disabled:cursor-not-allowed disabled:opacity-60"
             />
           </div>

@@ -671,19 +671,28 @@ function drawDetail(
       const { head, body } = getTahfizhSummaryRows(data);
 
       autoTable(doc, {
+        startY: y,
+        margin: tableMargin,
         head,
         body,
-        startY: y,
         theme: "grid",
-        margin: tableMargin,
         styles: {
-          fontSize: tableLayout.detailFontSize,
+          font: "helvetica",
+          fontSize: tableLayout.summaryBodyFontSize,
           cellPadding,
+          lineColor: GRAY_LINE,
+          lineWidth: tableLayout.lineWidth,
+          minCellHeight: tableLayout.rowMinCellHeight,
+          halign: "center",
         },
         headStyles: {
-          fillColor: [...EMERALD] as [number, number, number],
-          textColor: [255, 255, 255],
+          fillColor: EMERALD,
+          textColor: 255,
           fontStyle: "bold",
+          fontSize: tableLayout.summaryHeadFontSize,
+        },
+        alternateRowStyles: {
+          fillColor: [247, 254, 250],
         },
         columnStyles: {
           1: { fontStyle: "bold" },

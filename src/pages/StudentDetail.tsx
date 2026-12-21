@@ -141,23 +141,17 @@ function getTahfizhJuzSummaryRows(entries: any[], config: any, tahfizhMode: Tahf
 
   const isCertificate = tahfizhMode === "Sertifikat";
   const rows = summaries.map((summary, index) => {
-    const baseRow = [
-      index + 1,
-      `Juz ${summary.juz}`,
-      summary.rataKelancaran,
-      summary.totalLahnJali,
-      summary.totalLahnKhofi,
-      summary.totalWaqaf,
-      summary.totalSalahSambung,
-      summary.nilaiJuz,
-    ];
-
-    if (isCertificate) return baseRow;
+    const defaultRange = getSurahsForJuz(summary.juz).length > 0
+      ? `${getSurahsForJuz(summary.juz)[0].name} - ${getSurahsForJuz(summary.juz).slice(-1)[0].name}`
+      : "-";
+    const rentangSurah = isCertificate
+      ? defaultRange
+      : (surahRangeByJuz.get(summary.juz) || defaultRange);
 
     return [
       index + 1,
       `Juz ${summary.juz}`,
-      surahRangeByJuz.get(summary.juz) || "-",
+      rentangSurah,
       summary.rataKelancaran,
       summary.totalLahnJali,
       summary.totalLahnKhofi,
@@ -167,28 +161,17 @@ function getTahfizhJuzSummaryRows(entries: any[], config: any, tahfizhMode: Tahf
     ];
   });
 
-  const columns = isCertificate
-    ? [
-        "No",
-        "Juz Diujikan",
-        "Kelancaran Rata-rata",
-        "Total Lahn Jali",
-        "Total Lahn Khofi",
-        "Total Waqaf",
-        "Total Salah Sambung",
-        "Nilai Juz",
-      ]
-    : [
-        "No",
-        "Juz Diujikan",
-        "Rentang Surah",
-        "Kelancaran Rata-rata",
-        "Total Lahn Jali",
-        "Total Lahn Khofi",
-        "Total Waqaf",
-        "Total Salah Sambung",
-        "Nilai Juz",
-      ];
+  const columns = [
+    "No",
+    "Juz Diujikan",
+    "Rentang Surah",
+    "Kelancaran Rata-rata",
+    "Total Lahn Jali",
+    "Total Lahn Khofi",
+    "Total Waqaf",
+    "Total Salah Sambung",
+    "Nilai Juz",
+  ];
 
   const nilaiAkhir =
     summaries.length > 0

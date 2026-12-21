@@ -26,6 +26,7 @@ import {
   type TahfizhExamMode,
   type TahfizhPenaltyConfig,
 } from "@/data/tahfizhSystem";
+import { getSurahsForJuz } from "@/data/quranData";
 import {
   normalizeRaportVisualLayout,
   type RaportVisualLayout,
@@ -156,6 +157,16 @@ function getTahfizhAyatLabel(entry: any) {
   return "-";
 }
 
+// Helper untuk membaca otomatis surah pertama dan terakhir dari juz yang diujikan
+function getDefaultJuzSurahRange(juz: number): string {
+  const surahs = getSurahsForJuz(juz);
+  if (surahs && surahs.length > 0) {
+    const first = surahs[0].name;
+    const last = surahs[surahs.length - 1].name;
+    return first.toLowerCase() === last.toLowerCase() ? first : `${first} - ${last}`;
+  }
+  return "-";
+}
 function getTahfizhSummaryRows(data: RaportData) {
   const entries = aggregateTahfizhAssessmentsForDisplay(data.tahfizhEntries || []);
   const summaries = calculateTahfizhSummary(entries, getTahfizhPenaltyConfig(data.tahfizhConfig));
@@ -192,10 +203,15 @@ function getTahfizhSummaryRows(data: RaportData) {
 
   const isCertificate = data.tahfizhMode === "Sertifikat";
   const head = isCertificate
-    ? [["No", "Juz Diujikan", "Kelancaran Rata-rata", "Total Lahn Jali", "Total Lahn Khofi", "Total Waqaf", "Total Salah Sambung", "Nilai Juz"]]
+    ? [["No", "Juz Diujikan", "Rentang Surah", "Kelancaran Rata-rata", "Total Lahn Jali", "Total Lahn Khofi", "Total Waqaf", "Total Salah Sambung", "Nilai Juz"]]
     : [["No", "Juz Diujikan", "Rentang Surah", "Kelancaran Rata-rata", "Total Lahn Jali", "Total Lahn Khofi", "Total Waqaf", "Total Salah Sambung", "Nilai Juz"]];
 
   const body: RowInput[] = summaries.map((summary, index) => {
+    const defaultRange = getDefaultJuzSurahRange(summary.juz);
+    // Untuk sertifikat, otomatis memakai rentang utuh juz (misal: An-Naba - An-Nas)
+    const rentangSurah = isCertificate
+      ? defaultRange
+      : (surahRangeByJuz.get(summary.juz) || defaultRange);
     const base = [
       String(index + 1),
       `Juz ${summary.juz}`,

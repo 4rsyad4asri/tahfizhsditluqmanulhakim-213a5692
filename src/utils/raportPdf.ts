@@ -206,29 +206,18 @@ function getTahfizhSummaryRows(data: RaportData) {
     ? [["No", "Juz Diujikan", "Rentang Surah", "Kelancaran Rata-rata", "Total Lahn Jali", "Total Lahn Khofi", "Total Waqaf", "Total Salah Sambung", "Nilai Juz"]]
     : [["No", "Juz Diujikan", "Rentang Surah", "Kelancaran Rata-rata", "Total Lahn Jali", "Total Lahn Khofi", "Total Waqaf", "Total Salah Sambung", "Nilai Juz"]];
 
-  const body: RowInput[] = summaries.map((summary, index) => {
+    const body: RowInput[] = summaries.map((summary, index) => {
     const defaultRange = getDefaultJuzSurahRange(summary.juz);
-    // Untuk sertifikat, otomatis memakai rentang utuh juz (misal: An-Naba - An-Nas)
+    // Untuk sertifikat: otomatis memakai rentang utuh juz (misal: An-Naba - An-Nas)
+    // Untuk reguler: memakai rentang surah soal yang diinput guru
     const rentangSurah = isCertificate
       ? defaultRange
       : (surahRangeByJuz.get(summary.juz) || defaultRange);
-    const base = [
-      String(index + 1),
-      `Juz ${summary.juz}`,
-      String(summary.rataKelancaran),
-      String(summary.totalLahnJali),
-      String(summary.totalLahnKhofi),
-      String(summary.totalWaqaf),
-      String(summary.totalSalahSambung),
-      String(summary.nilaiJuz),
-    ];
-
-    if (isCertificate) return base;
 
     return [
       String(index + 1),
       `Juz ${summary.juz}`,
-      surahRangeByJuz.get(summary.juz) || "-",
+      rentangSurah,
       String(summary.rataKelancaran),
       String(summary.totalLahnJali),
       String(summary.totalLahnKhofi),
@@ -687,7 +676,7 @@ function drawDetail(
         },
         columnStyles: {
           1: { fontStyle: "bold" },
-          [data.tahfizhMode === "Sertifikat" ? 7 : 8]: { fontStyle: "bold", textColor: EMERALD as any },
+          8: { fontStyle: "bold", textColor: EMERALD as any },
         },
       });
 

@@ -202,9 +202,20 @@ function getTahfizhSummaryRows(data: RaportData) {
   });
 
   const isCertificate = data.tahfizhMode === "Sertifikat";
-  const head = isCertificate
-    ? [["No", "Juz Diujikan", "Rentang Surah", "Kelancaran Rata-rata", "Total Lahn Jali", "Total Lahn Khofi", "Total Waqaf", "Total Salah Sambung", "Nilai Juz"]]
-    : [["No", "Juz Diujikan", "Rentang Surah", "Kelancaran Rata-rata", "Total Lahn Jali", "Total Lahn Khofi", "Total Waqaf", "Total Salah Sambung", "Nilai Juz"]];
+  // Header seragam untuk Sertifikat maupun Reguler (9 kolom)
+  const head = [
+    [
+      "No",
+      "Juz Diujikan",
+      "Rentang Surah",
+      "Kelancaran Rata-rata",
+      "Total Lahn Jali",
+      "Total Lahn Khofi",
+      "Total Waqaf",
+      "Total Salah Sambung",
+      "Nilai Juz",
+    ],
+  ];
 
     const body: RowInput[] = summaries.map((summary, index) => {
     const defaultRange = getDefaultJuzSurahRange(summary.juz);

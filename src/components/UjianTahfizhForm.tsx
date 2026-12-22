@@ -104,7 +104,11 @@ function createCertificateRow(juz = 30) {
 }
 
 function initialRows(mode: TahfizhExamMode, initialAssessments?: TahfizhSurahAssessment[]) {
-  if (initialAssessments?.length) return aggregateTahfizhAssessmentsForDisplay(initialAssessments);
+  if (initialAssessments?.length) {
+    return mode === "Sertifikat"
+      ? aggregateTahfizhAssessmentsForDisplay(initialAssessments)
+      : initialAssessments;
+  }
   if (mode === "Sertifikat") return getCertificateSequenceForJuz(30);
   return createRegularRows(30);
 }

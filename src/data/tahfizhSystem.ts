@@ -654,7 +654,7 @@ export function calculateTahfizhSummary(
   const grouped = new Map<number, TahfizhSurahAssessment[]>();
   const normalizedConfig = normalizeTahfizhPenaltyConfig(config);
 
-  aggregateTahfizhAssessmentsForDisplay(assessments).forEach((assessment) => {
+  assessments.forEach((assessment) => {
     const juz = Number(assessment.juz || 30);
     grouped.set(juz, [...(grouped.get(juz) || []), assessment]);
   });
@@ -701,9 +701,9 @@ function calculateJuzResults(
   assessments: TahfizhSurahAssessment[],
   config: TahfizhPenaltyConfig
 ): TahfizhJuzResult[] {
-  const groupedAssessments = aggregateTahfizhAssessmentsForDisplay(assessments);
+  const groupedAssessments = assessments;
   const summaries = calculateTahfizhSummary(groupedAssessments, config);
-
+  
   return summaries.map((summary) => {
     const surahs = groupedAssessments.filter((item) => Number(item.juz || 30) === summary.juz);
     const nilaiPerSurah = surahs.map((surah) => calculateTahfizhSurahScore(surah, config));
@@ -758,7 +758,10 @@ export function calculateTahfizhExamResult(
     };
   }
 
-  const normalized = aggregateTahfizhAssessmentsForDisplay(assessments);
+  const normalized =
+    mode === "Sertifikat"
+      ? aggregateTahfizhAssessmentsForDisplay(assessments)
+      : assessments;
   const normalizedConfig = normalizeTahfizhPenaltyConfig(config);
   const nilaiPerJuz = calculateJuzResults(normalized, normalizedConfig);
   const summaries = calculateTahfizhSummary(normalized, normalizedConfig);
